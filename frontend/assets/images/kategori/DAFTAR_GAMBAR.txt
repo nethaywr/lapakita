@@ -1,0 +1,22 @@
+DAFTAR GAMBAR KATEGORI LAPAKITA
+================================
+Letakkan gambar di folder ini (assets/images/kategori/).
+Nama file HARUS sama persis dengan kolom kiri, dengan akhiran .jpg atau .png.
+
+sayur                 (Sayur)
+buah                  (Buah)
+bumbu_dapur           (Bumbu Dapur)
+ikan_daging           (Ikan & Daging)
+telur_tahu_tempe      (Telur, Tahu & Tempe)
+
+Contoh: sayur.png   ikan_daging.jpg
+
+Saran gambar:
+- Bentuk persegi, 300 x 300 sampai 400 x 400 piksel sudah cukup.
+- Ukuran file di bawah 50 KB.
+- Latar transparan (PNG) atau polos terlihat paling rapi.
+- Tombol "Semua Kategori" di Beranda memakai ikon, jadi tidak butuh gambar.
+- Kategori yang belum punya gambar tetap tampil sebagai kotak hijau muda.
+
+Setelah menambah gambar: hentikan aplikasi (tekan q di terminal), lalu jalankan lagi
+dengan flutter run -d chrome.

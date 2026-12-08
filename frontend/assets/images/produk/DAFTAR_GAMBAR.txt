@@ -1,0 +1,98 @@
+DAFTAR GAMBAR PRODUK LAPAKITA
+================================
+Letakkan gambar di folder ini (assets/images/produk/).
+Nama file HARUS sama persis dengan kolom kiri di bawah, dengan akhiran .jpg atau .png.
+Contoh: bayam.jpg   bawang_merah.png
+
+Saran gambar:
+- Bentuk persegi (misal 600 x 600 piksel).
+- Ukuran file di bawah 200 KB per gambar supaya aplikasi cepat.
+- Latar polos atau transparan (PNG) terlihat paling rapi.
+- Produk yang belum punya gambar tetap tampil sebagai kotak hijau muda.
+- Produk dengan nama sama di dua pasar (Bayam, Ayam Broiler) memakai satu gambar yang sama.
+
+Setelah menambah gambar: hentikan aplikasi (tekan q di terminal), lalu jalankan lagi
+dengan flutter run -d chrome. (Tekan r atau R saja belum cukup untuk gambar baru.)
+
+== Sayur ==
+bayam   (Bayam)
+kangkung   (Kangkung)
+tomat   (Tomat)
+wortel   (Wortel)
+sawi_hijau   (Sawi Hijau)
+kentang   (Kentang)
+pakcoy   (Pakcoy)
+kubis   (Kubis)
+brokoli   (Brokoli)
+buncis   (Buncis)
+kacang_panjang   (Kacang Panjang)
+terong_ungu   (Terong Ungu)
+timun   (Timun)
+labu_siam   (Labu Siam)
+jagung_manis   (Jagung Manis)
+kembang_kol   (Kembang Kol)
+
+== Buah ==
+pepaya   (Pepaya)
+pisang_mas   (Pisang Mas)
+semangka   (Semangka)
+jeruk_mandarin   (Jeruk Mandarin)
+jeruk_nipis   (Jeruk Nipis)
+jeruk_medan   (Jeruk Medan)
+apel_fuji   (Apel Fuji)
+melon   (Melon)
+mangga_harum_manis   (Mangga Harum Manis)
+salak_pondoh   (Salak Pondoh)
+nanas   (Nanas)
+jambu_kristal   (Jambu Kristal)
+alpukat   (Alpukat)
+pir   (Pir)
+belimbing   (Belimbing)
+anggur_hijau   (Anggur Hijau)
+
+== Bumbu Dapur ==
+bawang_merah   (Bawang Merah)
+bawang_putih   (Bawang Putih)
+cabai_rawit   (Cabai Rawit)
+jahe   (Jahe)
+kunyit   (Kunyit)
+serai   (Serai)
+cabai_merah_keriting   (Cabai Merah Keriting)
+cabai_hijau   (Cabai Hijau)
+bawang_bombay   (Bawang Bombay)
+lengkuas   (Lengkuas)
+kencur   (Kencur)
+daun_salam   (Daun Salam)
+daun_jeruk   (Daun Jeruk)
+kemiri   (Kemiri)
+ketumbar   (Ketumbar)
+daun_bawang   (Daun Bawang)
+
+== Ikan & Daging ==
+ayam_broiler   (Ayam Broiler)
+dada_ayam_fillet   (Dada Ayam Fillet)
+daging_sapi   (Daging Sapi)
+ikan_lele   (Ikan Lele)
+ikan_nila   (Ikan Nila)
+ayam_kampung   (Ayam Kampung)
+paha_ayam   (Paha Ayam)
+sayap_ayam   (Sayap Ayam)
+ceker_ayam   (Ceker Ayam)
+iga_sapi   (Iga Sapi)
+ikan_bandeng   (Ikan Bandeng)
+ikan_tongkol   (Ikan Tongkol)
+udang_segar   (Udang Segar)
+cumi   (Cumi-Cumi)
+
+== Telur, Tahu & Tempe ==
+telur_ayam   (Telur Ayam)
+tahu_putih   (Tahu Putih)
+tempe   (Tempe)
+telur_puyuh   (Telur Puyuh)
+tahu_kuning   (Tahu Kuning)
+telur_bebek   (Telur Bebek)
+telur_ayam_kampung   (Telur Ayam Kampung)
+telur_asin   (Telur Asin)
+tempe_gembus   (Tempe Gembus)
+
+Total gambar yang dibutuhkan: 71
