@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/checkout_data.dart';
@@ -24,9 +26,9 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
+  Timer? _timerSlot;
 
-  late int _hari; // 0 = hari ini, 1 = besok
-  late int _slot; // nomor slot di daftar
+  PilihanSlot? _pilihanSlot; // null = belum memilih jam pengantaran
   late String? _metode = appState.metodeUtama; // null = belum memilih
   late Alamat _alamatDipilih = appState.alamatUtama;
   Voucher? _voucher;
@@ -35,12 +37,47 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     // Pakai jadwal yang dipilih dari Beranda kalau masih tersedia.
-    var pilihan = appState.slotPilihan ?? slotDefault();
-    if (!slotUntuk(pilihan.hari)[pilihan.slot].tersedia) {
-      pilihan = slotDefault();
+    final pilihan = appState.slotPilihan;
+    if (pilihan != null && slotUntuk(pilihan.hari)[pilihan.slot].tersedia) {
+      _pilihanSlot = pilihan;
     }
-    _hari = pilihan.hari;
-    _slot = pilihan.slot;
+    // Cek tiap 15 detik: kalau batch yang dipilih sudah lewat, pindah ke batch berikutnya.
+    _timerSlot = Timer.periodic(const Duration(seconds: 15), (_) => _periksaSlot());
+  }
+
+  @override
+  void dispose() {
+    _timerSlot?.cancel();
+    super.dispose();
+  }
+
+  // Slot berikutnya yang masih tersedia: batch lain hari ini, kalau habis maka besok.
+  PilihanSlot _slotBerikutnya(PilihanSlot dari) {
+    if (dari.hari == 0) {
+      final hariIni = slotUntuk(0);
+      for (var i = dari.slot + 1; i < hariIni.length; i++) {
+        if (hariIni[i].tersedia) return PilihanSlot(0, i);
+      }
+    }
+    return PilihanSlot(1, slotUntuk(1).indexWhere((s) => s.tersedia));
+  }
+
+  // Kalau jadwal yang dipilih sudah ditutup, otomatis pindah dan beri tahu pengguna.
+  // Mengembalikan true kalau jadwalnya dipindah.
+  bool _periksaSlot() {
+    final lamaPilihan = _pilihanSlot;
+    final lamaSlot = _slotTerpilih;
+    if (!mounted || lamaPilihan == null || lamaSlot == null || lamaSlot.tersedia) return false;
+    final baru = _slotBerikutnya(lamaPilihan);
+    setState(() => _pilihanSlot = baru);
+    final slot = _slotTerpilih!;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${lamaSlot.nama} sudah ditutup. Jadwal dipindah ke $_namaHari, ${slot.nama} (${slot.jam}).'),
+        duration: const Duration(seconds: 5),
+      ),
+    );
+    return true;
   }
 
   String get _nama => _alamatDipilih.penerima;
@@ -115,20 +152,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   int get _ongkir => ongkirUntuk(appState.pasar.jarak);
   int get _diskon => _voucher?.potongan(_subtotal, _ongkir) ?? 0;
   int get _total => _subtotal + _ongkir + biayaLayananTetap - _diskon;
-  Slot get _slotTerpilih => slotUntuk(_hari)[_slot];
-  String get _namaHari => _hari == 0 ? 'Hari ini' : 'Besok';
+  Slot? get _slotTerpilih {
+    final p = _pilihanSlot;
+    return p == null ? null : slotUntuk(p.hari)[p.slot];
+  }
+
+  String get _namaHari => _pilihanSlot?.hari == 0 ? 'Hari ini' : 'Besok';
 
   Future<void> _pilihSlot() async {
     final hasil = await Navigator.of(context).push<PilihanSlot>(
       MaterialPageRoute(
-        builder: (_) => PilihPengantaranScreen(hari: _hari, slot: _slot),
+        builder: (_) => PilihPengantaranScreen(hari: _pilihanSlot?.hari, slot: _pilihanSlot?.slot),
       ),
     );
     if (hasil == null || !mounted) return;
-    setState(() {
-      _hari = hasil.hari;
-      _slot = hasil.slot;
-    });
+    setState(() => _pilihanSlot = hasil);
   }
 
   Future<void> _pilihMetode() async {
@@ -229,10 +267,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
       return;
     }
-    if (!_slotTerpilih.tersedia) {
+    // Jadwal sudah lewat: pindah otomatis, lalu minta pengguna memeriksa dulu.
+    if (_periksaSlot()) return;
+    if (_pilihanSlot == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Slot pengantaran sudah ditutup. Pilih jadwal lain.')),
+        const SnackBar(content: Text('Pilih waktu pengantaran dulu')),
       );
+      _pilihSlot();
       return;
     }
     final metode = _metode;
@@ -258,7 +299,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // Membuat pesanan dan membuka layar "Pembayaran berhasil".
   void _selesaikan() {
     _selesai = true;
-    final slot = _slotTerpilih;
+    final slot = _slotTerpilih!;
     final pesanan = appState.buatPesanan(
       alamat: _alamat,
       penerima: _nama,
@@ -412,7 +453,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _kartuNav(
                   ikon: Icons.schedule,
                   label: 'Waktu pengantaran',
-                  nilai: '$_namaHari, ${slot.jam} (${slot.nama})',
+                  nilai: slot == null ? 'Pilih waktu pengantaran' : '$_namaHari, ${slot.jam} (${slot.nama})',
                   onTap: _pilihSlot,
                 ),
                 const SizedBox(height: 10),

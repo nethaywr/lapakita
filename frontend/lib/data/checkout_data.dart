@@ -129,7 +129,7 @@ DateTime waktuSekarang() {
   return awal.add(nyata.difference(_awalAplikasi));
 }
 
-// Batas akhir memesan Batch 1 dan Batch 2 di pasar yang dipilih (menit sejak 00.00).
+// Batas akhir memesan Batch 2 dan Batch 3 di pasar yang dipilih (menit sejak 00.00).
 // Dihitung dari jam tutup pasar: batch terakhir harus dipesan [durasiBelanjaMenit]
 // sebelum pasar tutup, dan batch pertama 2 jam sebelum batch terakhir.
 // Pemesanan hari ini dibuka pukul 06.00, jadi batas harus lebih dari itu.
@@ -156,19 +156,12 @@ List<Slot> slotUntuk(int hari) {
   final besok = hari == 1;
   final batas = _batasPesan();
   return [
-    Slot('Pagi', '08.00 - 10.00', 'Pesan sebelum 06.00', tersedia: besok),
-    Slot('Batch 1', '10.00 - 12.00', 'Pesan sebelum ${labelJam(batas.batch1)}',
+    Slot('Batch 1', '08.00 - 10.00', 'Pesan sebelum 06.00', tersedia: besok),
+    Slot('Batch 2', '10.00 - 12.00', 'Pesan sebelum ${labelJam(batas.batch1)}',
         tersedia: besok || (batas.batch1 > _bukaPesan && menit < batas.batch1)),
-    Slot('Batch 2', '12.00 - 14.00', 'Pesan sebelum ${labelJam(batas.batch2)}',
+    Slot('Batch 3', '12.00 - 14.00', 'Pesan sebelum ${labelJam(batas.batch2)}',
         tersedia: besok || (batas.batch2 > _bukaPesan && menit < batas.batch2)),
   ];
-}
-
-// Pilihan awal: slot pertama yang masih tersedia hari ini, kalau tidak ada maka besok.
-PilihanSlot slotDefault() {
-  final hariIni = slotUntuk(0).indexWhere((s) => s.tersedia);
-  if (hariIni >= 0) return PilihanSlot(0, hariIni);
-  return PilihanSlot(1, slotUntuk(1).indexWhere((s) => s.tersedia));
 }
 
 // Isi banner di Beranda: batch yang sedang dibuka dan hitung mundurnya.
@@ -206,7 +199,7 @@ StatusBatch statusBatchSekarang() {
   }
   if (batas.batch1 > _bukaPesan && sekarang.isBefore(pukul(batas.batch1))) {
     return StatusBatch(
-      keterangan: 'Batch 1 · Kirim 10.00 - 12.00',
+      keterangan: 'Batch 2 · Kirim 10.00 - 12.00',
       judul: 'Pesan sebelum ${labelJam(batas.batch1)} untuk dikirim siang ini',
       labelHitung: 'Sisa waktu',
       target: pukul(batas.batch1),
@@ -215,7 +208,7 @@ StatusBatch statusBatchSekarang() {
   }
   if (batas.batch2 > _bukaPesan && sekarang.isBefore(pukul(batas.batch2))) {
     return StatusBatch(
-      keterangan: 'Batch 2 · Kirim 12.00 - 14.00',
+      keterangan: 'Batch 3 · Kirim 12.00 - 14.00',
       judul: 'Pesan sebelum ${labelJam(batas.batch2)} untuk dikirim sore ini',
       labelHitung: 'Sisa waktu',
       target: pukul(batas.batch2),
@@ -239,8 +232,14 @@ class KelompokBayar {
 }
 
 const List<KelompokBayar> kelompokBayar = [
-  KelompokBayar('E-wallet', ['OVO', 'DANA', 'ShopeePay', 'GoPay']),
-  KelompokBayar('Transfer bank (m-banking)', [
+  KelompokBayar('E-wallet', [
+    'OVO',
+    'DANA',
+    'ShopeePay / SPayLater',
+    'GoPay / GoPay Tabungan by Jago',
+  ]),
+  KelompokBayar('Pembayaran instan', ['Jenius Pay', 'QRIS']),
+  KelompokBayar('Transfer bank', [
     'BCA Virtual Account',
     'Mandiri Virtual Account',
     'BRI Virtual Account',

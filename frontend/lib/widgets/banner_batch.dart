@@ -41,10 +41,10 @@ class _BannerBatchState extends State<BannerBatch> {
   }
 
   Future<void> _pilihJadwal() async {
-    final awal = appState.slotPilihan ?? slotDefault();
+    final awal = appState.slotPilihan; // bisa null: belum memilih
     final hasil = await Navigator.of(context).push<PilihanSlot>(
       MaterialPageRoute(
-        builder: (_) => PilihPengantaranScreen(hari: awal.hari, slot: awal.slot),
+        builder: (_) => PilihPengantaranScreen(hari: awal?.hari, slot: awal?.slot),
       ),
     );
     if (hasil != null) appState.setSlotPilihan(hasil);

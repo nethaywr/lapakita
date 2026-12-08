@@ -8,18 +8,25 @@ import '../widgets/common.dart';
 
 // Memilih hari dan jam pengantaran.
 class PilihPengantaranScreen extends StatefulWidget {
-  final int hari;
-  final int slot;
+  final int? hari; // null = belum ada pilihan
+  final int? slot; // null = belum memilih slot
 
-  const PilihPengantaranScreen({super.key, required this.hari, required this.slot});
+  const PilihPengantaranScreen({super.key, this.hari, this.slot});
 
   @override
   State<PilihPengantaranScreen> createState() => _PilihPengantaranScreenState();
 }
 
 class _PilihPengantaranScreenState extends State<PilihPengantaranScreen> {
-  late int _hari = widget.hari;
-  late int _slot = widget.slot;
+  late int _hari = widget.hari ?? (slotUntuk(0).any((s) => s.tersedia) ? 0 : 1);
+  int? _slot; // null = belum memilih
+
+  @override
+  void initState() {
+    super.initState();
+    final awal = widget.slot;
+    if (awal != null && slotUntuk(_hari)[awal].tersedia) _slot = awal;
+  }
 
   Widget _tab(int i, String judul, DateTime tanggal) {
     final aktif = _hari == i;
@@ -28,11 +35,9 @@ class _PilihPengantaranScreenState extends State<PilihPengantaranScreen> {
         onTap: () {
           setState(() {
             _hari = i;
-            // Kalau jam yang dipilih tidak tersedia di hari baru, pilih yang tersedia.
-            final daftarBaru = slotUntuk(i);
-            if (_slot < 0 || !daftarBaru[_slot].tersedia) {
-              _slot = daftarBaru.indexWhere((s) => s.tersedia);
-            }
+            // Kalau jam yang dipilih tidak tersedia di hari baru, pilihan dikosongkan.
+            final pilih = _slot;
+            if (pilih != null && !slotUntuk(i)[pilih].tersedia) _slot = null;
           });
         },
         child: Container(
@@ -151,7 +156,7 @@ class _PilihPengantaranScreenState extends State<PilihPengantaranScreen> {
                   style: TextStyle(fontSize: 13, color: AppColors.grey),
                 ),
                 const SizedBox(height: 14),
-                if (_slot < 0)
+                if (_hari == 0 && !daftar.any((s) => s.tersedia))
                   const Padding(
                     padding: EdgeInsets.only(bottom: 10),
                     child: AppCard(
@@ -177,9 +182,9 @@ class _PilihPengantaranScreenState extends State<PilihPengantaranScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
             child: PrimaryButton(
               label: 'Pilih slot ini',
-              onPressed: (_slot >= 0 && slotUntuk(_hari)[_slot].tersedia)
-                  ? () => Navigator.of(context).pop(PilihanSlot(_hari, _slot))
-                  : null,
+              onPressed: _slot == null
+                  ? null
+                  : () => Navigator.of(context).pop(PilihanSlot(_hari, _slot!)),
             ),
           ),
         ],

@@ -1,115 +1,82 @@
 import 'package:flutter/material.dart';
 
 import '../data/checkout_data.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
-// Memilih metode pembayaran dalam dua langkah:
-// 1) pilih jenis (e-wallet, transfer bank, bayar di tempat),
-// 2) setelah jenis dipilih, baru muncul pilihan metodenya.
-class MetodeBayarScreen extends StatefulWidget {
+// Pilih metode pembayaran: satu halaman berisi semua kelompok metode.
+// Ketuk salah satu baris, pilihan langsung dipakai dan layar menutup.
+class MetodeBayarScreen extends StatelessWidget {
   final String? terpilih; // null = belum memilih apa pun
 
   const MetodeBayarScreen({super.key, this.terpilih});
 
-  @override
-  State<MetodeBayarScreen> createState() => _MetodeBayarScreenState();
-}
+  // Kotak logo sederhana (singkatan + warna), bukan logo asli.
+  static const _logo = <String, (String, Color)>{
+    'OVO': ('OVO', Color(0xFF4C2A86)),
+    'DANA': ('DANA', Color(0xFF118EEA)),
+    'ShopeePay / SPayLater': ('SPay', Color(0xFFEE4D2D)),
+    'GoPay / GoPay Tabungan by Jago': ('GoPay', Color(0xFF00AED6)),
+    'Jenius Pay': ('Pay', Color(0xFF00A9E0)),
+    'QRIS': ('QRIS', Color(0xFFE61E2A)),
+    'BCA Virtual Account': ('BCA', Color(0xFF0060AF)),
+    'Mandiri Virtual Account': ('mandiri', Color(0xFF003D79)),
+    'BRI Virtual Account': ('BRI', Color(0xFF00529C)),
+    'BNI Virtual Account': ('BNI', Color(0xFFF15A23)),
+    'COD (bayar tunai ke kurir)': ('Rp', Color(0xFF3F8F4B)),
+  };
 
-class _MetodeBayarScreenState extends State<MetodeBayarScreen> {
-  int? _kelompok; // indeks jenis yang dipilih
-  String? _metode;
-
-  static const _ikon = [Icons.account_balance_wallet_outlined, Icons.account_balance_outlined, Icons.payments_outlined];
-  static const _sub = [
-    'OVO, DANA, ShopeePay, GoPay',
-    'BCA, Mandiri, BRI, BNI',
-    'Bayar tunai ke kurir',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _metode = widget.terpilih;
-    if (_metode != null) {
-      for (var i = 0; i < kelompokBayar.length; i++) {
-        if (kelompokBayar[i].metode.contains(_metode)) _kelompok = i;
-      }
-    }
-  }
-
-  void _pilihJenis(int i) {
-    setState(() {
-      _kelompok = i;
-      if (_metode != null && !kelompokBayar[i].metode.contains(_metode)) _metode = null;
-    });
-  }
-
-  Widget _kartuJenis(int i) {
-    final aktif = _kelompok == i;
-    final k = kelompokBayar[i];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _pilihJenis(i),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: aktif ? AppColors.greenTint : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: aktif ? AppColors.red : AppColors.border, width: 2),
-          ),
-          child: Row(
-            children: [
-              Icon(i < _ikon.length ? _ikon[i] : Icons.credit_card, color: aktif ? AppColors.red : AppColors.grey),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(k.judul, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                    if (i < _sub.length) Text(_sub[i], style: const TextStyle(fontSize: 12, color: AppColors.grey)),
-                  ],
-                ),
-              ),
-              Icon(aktif ? Icons.keyboard_arrow_down : Icons.chevron_right, color: AppColors.grey),
-            ],
-          ),
-        ),
+  Widget _kotakLogo(String nama) {
+    final data = _logo[nama] ?? (nama.substring(0, 1), AppColors.grey);
+    return Container(
+      width: 54,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: data.$2, borderRadius: BorderRadius.circular(10)),
+      child: Text(
+        data.$1,
+        maxLines: 1,
+        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
       ),
     );
   }
 
-  Widget _baris(String nama) {
-    final aktif = _metode == nama;
+  Widget _judul(String teks, {bool bantuan = false}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(top: 18, bottom: 10),
+      child: Row(
+        children: [
+          Text(teks, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          if (bantuan) ...[
+            const SizedBox(width: 8),
+            const Icon(Icons.help_outline, size: 18, color: AppColors.grey),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _baris(BuildContext context, String nama) {
+    final aktif = terpilih == nama;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => setState(() => _metode = nama),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => Navigator.of(context).pop(nama),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: aktif ? AppColors.red : AppColors.border, width: 2),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: aktif ? AppColors.red : AppColors.border, width: aktif ? 2 : 1),
           ),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: AppColors.green,
-                child: Text(
-                  nama.substring(0, 1),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(nama, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-              ),
-              RadioDot(selected: aktif),
+              _kotakLogo(nama),
+              const SizedBox(width: 16),
+              Expanded(child: Text(nama, style: const TextStyle(fontSize: 14))),
+              if (aktif) const Icon(Icons.check_circle, color: AppColors.red, size: 20),
             ],
           ),
         ),
@@ -117,51 +84,54 @@ class _MetodeBayarScreenState extends State<MetodeBayarScreen> {
     );
   }
 
-  void _gunakan() {
-    final m = _metode;
-    if (m == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_kelompok == null ? 'Pilih jenis pembayaran dulu' : 'Pilih metode pembayaran dulu')),
-      );
-      return;
-    }
-    Navigator.of(context).pop(m);
+  Widget _tambahKartu(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => tampilkanSegera(context, 'Tambah kartu'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: const Row(
+          children: [
+            SizedBox(width: 54, child: Icon(Icons.add, color: AppColors.red, size: 30)),
+            SizedBox(width: 16),
+            Expanded(child: Text('Tambah kartu baru', style: TextStyle(fontSize: 14))),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final kelompok = _kelompok == null ? null : kelompokBayar[_kelompok!];
     return Scaffold(
-      appBar: AppBar(title: const Text('Pembayaran')),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text('Pilih jenis pembayaran', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                ),
-                for (var i = 0; i < kelompokBayar.length; i++) _kartuJenis(i),
-                if (kelompok != null) ...[
-                  const SizedBox(height: 14),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      kelompok.metode.length == 1 ? 'Metode' : 'Mau pakai yang mana?',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  for (final m in kelompok.metode) _baris(m),
-                ],
-              ],
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Pembayaran'),
+            Text(
+              appState.pasar.nama,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.grey),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: PrimaryButton(label: 'Gunakan metode ini', onPressed: _gunakan),
-          ),
+          ],
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        children: [
+          for (final k in kelompokBayar) ...[
+            _judul(k.judul, bantuan: k.judul == 'Transfer bank'),
+            for (final m in k.metode) _baris(context, m),
+            // Kartu kredit & debit ada di antara pembayaran instan dan transfer bank.
+            if (k.judul == 'Pembayaran instan') ...[
+              _judul('Kartu kredit & debit'),
+              _tambahKartu(context),
+            ],
+          ],
         ],
       ),
     );
