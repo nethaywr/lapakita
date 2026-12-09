@@ -60,7 +60,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ];
     }
     Widget tombol(String label, String pilihan, {bool utama = false}) {
-      final VoidCallback aksi = () => appState.jawabTawaran(widget.pesanan, m, pilihan);
+      void aksi() => appState.jawabTawaran(widget.pesanan, m, pilihan);
       return Padding(
         padding: const EdgeInsets.only(top: 6),
         child: SizedBox(
