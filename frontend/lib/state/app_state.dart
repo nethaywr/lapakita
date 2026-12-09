@@ -48,8 +48,27 @@ class MutasiSaldo {
   final String keterangan;
   final int jumlah; // positif = masuk, negatif = keluar
   final DateTime waktu;
+  final String? status; // mis. 'Diproses' untuk penarikan
 
-  const MutasiSaldo({required this.keterangan, required this.jumlah, required this.waktu});
+  const MutasiSaldo({
+    required this.keterangan,
+    required this.jumlah,
+    required this.waktu,
+    this.status,
+  });
+}
+
+// Aturan penarikan saldo (dummy).
+const int minimumTarik = 10000;
+const int biayaTarik = 2500;
+
+// Tawaran dari picker saat ada barang habis. Hanya muncul lewat tombol simulasi.
+class TawaranStok {
+  final ItemPesanan item;
+  final Produk? pengganti; // null = tidak ada pengganti yang cocok
+  String? hasil; // null = menunggu jawaban, atau 'ganti' / 'hapus' / 'batal'
+
+  TawaranStok({required this.item, this.pengganti});
 }
 
 // Satu pesan di chat (dengan picker atau kurir).
@@ -57,11 +76,13 @@ class PesanChat {
   final String teks;
   final bool dariSaya;
   final DateTime waktu;
+  final TawaranStok? tawaran;
 
   PesanChat({
     required this.teks,
     required this.dariSaya,
     required this.waktu,
+    this.tawaran,
   });
 }
 
@@ -353,6 +374,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Tarik saldo ke e-wallet atau rekening (dummy: tidak ada uang yang benar-benar dikirim).
+  void tarikSaldo({required int jumlah, required String tujuan, required String nomor}) {
+    if (jumlah <= 0 || jumlah > saldo) return;
+    saldo -= jumlah;
+    mutasi.insert(
+      0,
+      MutasiSaldo(
+        keterangan: 'Tarik saldo ke $tujuan ($nomor)',
+        jumlah: -jumlah,
+        waktu: DateTime.now(),
+        status: 'Diproses',
+      ),
+    );
+    notifyListeners();
+  }
+
   String? metodeUtama; // null = belum memilih
 
   void setMetodeUtama(String? metode) {
@@ -539,6 +576,128 @@ class AppState extends ChangeNotifier {
         dariSaya: false,
         waktu: DateTime.now(),
       ));
+      notifyListeners();
+    });
+  }
+
+  // ===== Simulasi barang habis (khusus demo) =====
+  // Tidak berjalan otomatis. Dipicu tombol "Simulasi" di layar Lacak Pesanan.
+  bool adaTawaranMenunggu(Pesanan p) =>
+      chatUntuk(p, 'picker').any((m) => m.tawaran != null && m.tawaran!.hasil == null);
+
+  // Produk serupa (kategori dan pasar sama) yang harganya tidak lebih mahal.
+  Produk? _cariPengganti(Produk asal) {
+    Produk? terbaik;
+    for (final x in daftarProduk) {
+      if (x.kode == asal.kode || x.kategori != asal.kategori || x.pasar != asal.pasar) continue;
+      if (x.harga > asal.harga) continue;
+      if (terbaik == null || x.harga > terbaik.harga) terbaik = x;
+    }
+    return terbaik;
+  }
+
+  String _rp(int n) {
+    final s = n.toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+      b.write(s[i]);
+    }
+    return 'Rp $b';
+  }
+
+  // Picker mengabarkan ada barang habis. Mengembalikan false kalau tidak bisa.
+  bool simulasiBarangHabis(Pesanan p) {
+    if (!p.aktif || p.item.isEmpty || adaTawaranMenunggu(p)) return false;
+    var pilihan = p.item.first;
+    Produk? pengganti = _cariPengganti(pilihan.produk);
+    if (pengganti == null) {
+      for (final i in p.item) {
+        final c = _cariPengganti(i.produk);
+        if (c != null) {
+          pilihan = i;
+          pengganti = c;
+          break;
+        }
+      }
+    }
+    final nama = '${pilihan.produk.nama} (${pilihan.produk.satuan})';
+    final teks = pengganti != null
+        ? 'Maaf kak, $nama di ${pilihan.produk.lapak} sudah habis. '
+            'Mau diganti ${pengganti.nama} (${pengganti.satuan}, ${_rp(pengganti.harga)}) atau dihapus saja?'
+        : 'Maaf kak, $nama di ${pilihan.produk.lapak} sudah habis. Mau dihapus dari pesanan?';
+    chatUntuk(p, 'picker').add(PesanChat(
+      teks: teks,
+      dariSaya: false,
+      waktu: DateTime.now(),
+      tawaran: TawaranStok(item: pilihan, pengganti: pengganti),
+    ));
+    notifyListeners();
+    return true;
+  }
+
+  // Jawaban pelanggan: 'ganti', 'hapus', atau 'batal'.
+  void jawabTawaran(Pesanan p, PesanChat pesan, String pilihan) {
+    final t = pesan.tawaran;
+    if (t == null || t.hasil != null || !p.aktif) return;
+    var jawab = pilihan;
+    if (jawab == 'ganti' && t.pengganti == null) jawab = 'hapus';
+    if (jawab == 'hapus' && p.item.length <= 1) jawab = 'batal'; // tidak ada barang tersisa
+    t.hasil = jawab;
+
+    final bayarDimuka = !metodeCOD(p.metode);
+    final chat = chatUntuk(p, 'picker');
+    String saya;
+    String balasan;
+
+    if (jawab == 'ganti') {
+      final baru = t.pengganti!;
+      final selisih = (t.item.produk.harga - baru.harga) * t.item.jumlah;
+      final i = p.item.indexOf(t.item);
+      if (i >= 0) {
+        p.item[i] = ItemPesanan(produk: baru, jumlah: t.item.jumlah, catatan: t.item.catatan);
+      }
+      p.subtotal -= selisih;
+      p.total -= selisih;
+      saya = 'Ganti dengan ${baru.nama}';
+      balasan = 'Siap kak, kuganti dengan ${baru.nama}.';
+      if (selisih > 0 && bayarDimuka) {
+        tambahSaldo(selisih, 'Selisih harga ${p.kode}');
+        balasan += ' Selisih ${_rp(selisih)} masuk ke Saldo Lapakita.';
+      } else if (selisih > 0) {
+        balasan += ' Total yang dibayar ke kurir ikut berkurang ${_rp(selisih)}.';
+      }
+    } else if (jawab == 'hapus') {
+      final potong = t.item.subtotal;
+      p.item.remove(t.item);
+      p.subtotal -= potong;
+      p.total -= potong;
+      saya = 'Hapus saja';
+      balasan = 'Oke kak, ${t.item.produk.nama} dihapus dari pesanan.';
+      if (bayarDimuka) {
+        tambahSaldo(potong, 'Barang habis: ${t.item.produk.nama} (${p.kode})');
+        balasan += ' ${_rp(potong)} masuk ke Saldo Lapakita.';
+      } else {
+        balasan += ' Total yang dibayar ke kurir ikut berkurang ${_rp(potong)}.';
+      }
+    } else {
+      final kembali = p.total;
+      p.status = 'Dibatalkan';
+      p.jam['Dibatalkan'] = DateTime.now();
+      saya = 'Batalkan pesanan';
+      balasan = 'Baik kak, pesanan dibatalkan.';
+      if (bayarDimuka) {
+        tambahSaldo(kembali, 'Pesanan ${p.kode} dibatalkan');
+        balasan += ' ${_rp(kembali)} dikembalikan ke Saldo Lapakita.';
+      } else {
+        balasan += ' Karena bayar tunai, tidak ada dana yang perlu dikembalikan.';
+      }
+    }
+
+    chat.add(PesanChat(teks: saya, dariSaya: true, waktu: DateTime.now()));
+    notifyListeners();
+    Future.delayed(const Duration(milliseconds: 1000), () {
+      chat.add(PesanChat(teks: balasan, dariSaya: false, waktu: DateTime.now()));
       notifyListeners();
     });
   }

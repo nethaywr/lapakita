@@ -47,6 +47,50 @@ class _ChatScreenState extends State<ChatScreen> {
     _isi.clear();
   }
 
+  // Tombol jawaban untuk tawaran barang habis (hanya muncul saat simulasi).
+  List<Widget> _tawaran(PesanChat m) {
+    final t = m.tawaran!;
+    if (t.hasil != null) {
+      final teks = t.hasil == 'ganti'
+          ? 'Kamu memilih: ganti barang'
+          : (t.hasil == 'hapus' ? 'Kamu memilih: hapus barang' : 'Kamu memilih: batalkan pesanan');
+      return [
+        const SizedBox(height: 8),
+        Text(teks, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.red)),
+      ];
+    }
+    Widget tombol(String label, String pilihan, {bool utama = false}) {
+      final VoidCallback aksi = () => appState.jawabTawaran(widget.pesanan, m, pilihan);
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: SizedBox(
+          width: double.infinity,
+          child: utama
+              ? FilledButton(
+                  onPressed: aksi,
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+                  child: Text(label),
+                )
+              : OutlinedButton(
+                  onPressed: aksi,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.red,
+                    side: const BorderSide(color: AppColors.red),
+                  ),
+                  child: Text(label),
+                ),
+        ),
+      );
+    }
+
+    return [
+      const SizedBox(height: 6),
+      if (t.pengganti != null) tombol('Ganti dengan ${t.pengganti!.nama}', 'ganti', utama: true),
+      tombol('Hapus saja', 'hapus', utama: t.pengganti == null),
+      tombol('Batalkan pesanan', 'batal'),
+    ];
+  }
+
   Widget _gelembung(PesanChat m) {
     final saya = m.dariSaya;
     return Column(
@@ -69,6 +113,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   m.teks,
                   style: TextStyle(fontSize: 14, height: 1.4, color: saya ? Colors.white : AppColors.ink),
                 ),
+                if (m.tawaran != null) ..._tawaran(m),
               ],
             ),
           ),

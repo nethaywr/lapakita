@@ -306,7 +306,9 @@ class LacakPesananScreen extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             batal
-                                ? 'Semua barang habis. Dana dikembalikan sesuai metode pembayaran.'
+                                ? (metodeCOD(pesanan.metode)
+                                    ? 'Pesanan dibatalkan karena ada barang habis. Bayar tunai, jadi tidak ada dana yang dikembalikan.'
+                                    : 'Pesanan dibatalkan karena ada barang habis. Dana sudah masuk ke Saldo Lapakita.')
                                 : selesai
                                 ? 'Terima kasih sudah berbelanja di Lapakita.'
                                 : 'Estimasi tiba ${pesanan.hariKirim.toLowerCase()}, ${pesanan.slotJam}',
@@ -370,6 +372,30 @@ class LacakPesananScreen extends StatelessWidget {
                               label: 'Lanjut ke tahap berikutnya',
                               onPressed: () => appState.majukanStatus(pesanan),
                             ),
+                            if (idx == 1 && !appState.adaTawaranMenunggu(pesanan)) ...[
+                              const SizedBox(height: 8),
+                              OutlineAppButton(
+                                label: 'Simulasi: barang habis',
+                                onPressed: () {
+                                  if (!appState.simulasiBarangHabis(pesanan)) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: const Text('Rina mengirim pesan: ada barang yang habis'),
+                                      action: SnackBarAction(
+                                        label: 'Buka chat',
+                                        onPressed: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) => ChatScreen(pesanan: pesanan, peran: 'picker'),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ],
                         ),
                       ),
