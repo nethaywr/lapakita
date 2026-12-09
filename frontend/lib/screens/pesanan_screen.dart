@@ -4,6 +4,7 @@ import '../data/dummy_data.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/header_merah.dart';
 import '../widgets/pesanan_widgets.dart';
 import '../widgets/chat_widgets.dart';
 import 'chat_screen.dart';
@@ -179,35 +180,12 @@ class _PesananScreenState extends State<PesananScreen> {
       listenable: appState,
       builder: (context, _) {
         final daftar = _tampil;
-        return Column(
+        return Stack(
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.red,
-              padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.of(context).padding.top + 20,
-                20,
-                16,
-              ),
-              child: Row(
+            Positioned.fill(
+              top: HeaderMerah.tinggi(context),
+              child: Column(
                 children: [
-                  const Expanded(
-                    child: Text(
-                      'Riwayat Pesanan',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PesanScreen()));
-                    },
-                    child: const Icon(Icons.chat_bubble_outline, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
             Container(
               color: Colors.white,
               child: Row(children: [for (var i = 0; i < 3; i++) _tab(i)]),
@@ -221,6 +199,27 @@ class _PesananScreenState extends State<PesananScreen> {
                       separatorBuilder: (context, index) => const SizedBox(height: 12),
                       itemBuilder: (context, i) => _kartu(context, daftar[i]),
                     ),
+            ),
+                ],
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: HeaderMerah(
+                judul: 'Riwayat Pesanan',
+                aksi: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PesanScreen()));
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.chat_bubble_outline, color: Colors.white),
+                  ),
+                ),
+              ),
             ),
           ],
         );

@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
 
 // Semua warna Lapakita dikumpulkan di sini.
@@ -18,6 +19,7 @@ class AppColors {
 class AppTheme {
   static ThemeData get light {
     return ThemeData(
+      fontFamily: GoogleFonts.openSans().fontFamily,
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.red)

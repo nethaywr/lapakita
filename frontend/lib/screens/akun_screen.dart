@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/header_merah.dart';
 import 'alamat_saya_screen.dart';
 import 'atur_akun_screen.dart';
 import 'atur_pembayaran_screen.dart';
@@ -66,19 +67,13 @@ class AkunScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
-        return ListView(
-          padding: EdgeInsets.zero,
+        return Stack(
           children: [
-            Container(
-              width: double.infinity,
-              color: AppColors.red,
-              padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 20, 20, 16),
-              child: const Text(
-                'Akun Saya',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
-              ),
-            ),
+            Positioned.fill(
+              top: HeaderMerah.tinggi(context),
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
             Container(
               color: Colors.white,
               padding: const EdgeInsets.all(16),
@@ -163,6 +158,10 @@ class AkunScreen extends StatelessWidget {
                   garis: false),
             ]),
             const SizedBox(height: 24),
+          ],
+              ),
+            ),
+            const Positioned(top: 0, left: 0, right: 0, child: HeaderMerah(judul: 'Akun Saya')),
           ],
         );
       },

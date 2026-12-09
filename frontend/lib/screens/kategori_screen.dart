@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart';
-import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/header_merah.dart';
 import '../widgets/produk_widgets.dart';
 import 'daftar_produk_screen.dart';
 
@@ -23,7 +23,11 @@ class KategoriScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ImagePlaceholder(height: 72, width: 72, gambar: gambarKategori(nama)),
+            ImagePlaceholder(
+              height: 72,
+              width: 72,
+              gambar: gambarKategori(nama),
+            ),
             const SizedBox(height: 8),
             Text(
               nama,
@@ -38,59 +42,40 @@ class KategoriScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Stack(
       children: [
-          Container(
-          width: double.infinity,
-          color: AppColors.red,
-          padding: EdgeInsets.fromLTRB(
-            20,
-            MediaQuery.of(context).padding.top + 20,
-            20,
-            16,
-          ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
+        Positioned.fill(
+          top: HeaderMerah.tinggi(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(
-                width: double.infinity,
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 10),
                 child: Text(
-                  'Kategori',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  'Pilihan kategori',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
-              const Positioned(
-                right: -12,
-                top: -12,
-                bottom: -12,
-                child: Center(child: CartButton(putih: true)),
+              Expanded(
+                child: GridView.count(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.8,
+                  children: [
+                    for (final nama in kategoriProduk) _kotak(context, nama),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, 10),
-          child: Text(
-            'Pilihan kategori',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-        ),
-        Expanded(
-          child: GridView.count(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 0.8,
-            children: [for (final nama in kategoriProduk) _kotak(context, nama)],
-          ),
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: HeaderMerah(judul: 'Kategori', aksi: CartButton(putih: true)),
         ),
       ],
     );

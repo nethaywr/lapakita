@@ -39,6 +39,9 @@ class BerandaScreen extends StatelessWidget {
                 color: AppColors.red,
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(color: AppColors.background, width: 2),
+                boxShadow: [
+                BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4)),
+                ],
               ),
               alignment: Alignment.center,
               child: Text(
