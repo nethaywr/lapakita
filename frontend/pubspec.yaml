@@ -66,6 +66,7 @@ flutter:
     - assets/images/produk/
     - assets/images/kategori/
     - assets/images/langkah/
+    - assets/images/logo/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

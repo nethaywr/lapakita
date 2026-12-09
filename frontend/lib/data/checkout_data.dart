@@ -238,7 +238,7 @@ const List<KelompokBayar> kelompokBayar = [
     'ShopeePay / SPayLater',
     'GoPay / GoPay Tabungan by Jago',
   ]),
-  KelompokBayar('Pembayaran instan', ['Jenius Pay', 'QRIS']),
+  KelompokBayar('Pembayaran instan', ['QRIS']),
   KelompokBayar('Transfer bank', [
     'BCA Virtual Account',
     'Mandiri Virtual Account',

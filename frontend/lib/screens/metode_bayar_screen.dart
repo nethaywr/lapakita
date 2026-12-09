@@ -12,33 +12,53 @@ class MetodeBayarScreen extends StatelessWidget {
 
   const MetodeBayarScreen({super.key, this.terpilih});
 
-  // Kotak logo sederhana (singkatan + warna), bukan logo asli.
-  static const _logo = <String, (String, Color)>{
-    'OVO': ('OVO', Color(0xFF4C2A86)),
-    'DANA': ('DANA', Color(0xFF118EEA)),
-    'ShopeePay / SPayLater': ('SPay', Color(0xFFEE4D2D)),
-    'GoPay / GoPay Tabungan by Jago': ('GoPay', Color(0xFF00AED6)),
-    'Jenius Pay': ('Pay', Color(0xFF00A9E0)),
-    'QRIS': ('QRIS', Color(0xFFE61E2A)),
-    'BCA Virtual Account': ('BCA', Color(0xFF0060AF)),
-    'Mandiri Virtual Account': ('mandiri', Color(0xFF003D79)),
-    'BRI Virtual Account': ('BRI', Color(0xFF00529C)),
-    'BNI Virtual Account': ('BNI', Color(0xFFF15A23)),
-    'COD (bayar tunai ke kurir)': ('Rp', Color(0xFF3F8F4B)),
+  // Gambar logo ada di assets/logo/ (latar putih, ukuran 2:1).
+  static const _gambar = <String, String>{
+    'OVO': 'assets/logo/ovo.png',
+    'DANA': 'assets/logo/dana.png',
+    'ShopeePay / SPayLater': 'assets/logo/shopeepay.png',
+    'GoPay / GoPay Tabungan by Jago': 'assets/logo/gopay.png',
+    'QRIS': 'assets/logo/qris.png',
+    'BCA Virtual Account': 'assets/logo/bca.png',
+    'Mandiri Virtual Account': 'assets/logo/mandiri.png',
+    'BRI Virtual Account': 'assets/logo/bri.png',
+    'BNI Virtual Account': 'assets/logo/bni.png',
   };
 
-  Widget _kotakLogo(String nama) {
-    final data = _logo[nama] ?? (nama.substring(0, 1), AppColors.grey);
+  static const double _lebarLogo = 72;
+  static const double _tinggiLogo = 36;
+
+  // Cadangan kalau gambar tidak ada: kotak berisi huruf pertama.
+  Widget _kotakTeks(String nama) {
     return Container(
-      width: 54,
-      height: 40,
+      width: _lebarLogo,
+      height: _tinggiLogo,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: data.$2, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: AppColors.grey, borderRadius: BorderRadius.circular(8)),
       child: Text(
-        data.$1,
-        maxLines: 1,
-        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+        nama.substring(0, 1),
+        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
       ),
+    );
+  }
+
+  Widget _kotakLogo(String nama) {
+    final path = _gambar[nama];
+    if (path == null) {
+      // COD tidak punya logo: pakai ikon uang.
+      return Container(
+        width: _lebarLogo,
+        height: _tinggiLogo,
+        alignment: Alignment.center,
+        child: const Icon(Icons.payments_outlined, color: AppColors.green, size: 28),
+      );
+    }
+    return Image.asset(
+      path,
+      width: _lebarLogo,
+      height: _tinggiLogo,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => _kotakTeks(nama),
     );
   }
 
@@ -96,7 +116,7 @@ class MetodeBayarScreen extends StatelessWidget {
         ),
         child: const Row(
           children: [
-            SizedBox(width: 54, child: Icon(Icons.add, color: AppColors.red, size: 30)),
+            SizedBox(width: 72, child: Icon(Icons.add, color: AppColors.red, size: 30)),
             SizedBox(width: 16),
             Expanded(child: Text('Tambah kartu baru', style: TextStyle(fontSize: 14))),
           ],
