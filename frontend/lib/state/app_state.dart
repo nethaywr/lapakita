@@ -1,3 +1,4 @@
+import '../services/api.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/checkout_data.dart';
@@ -140,6 +141,9 @@ class Pesanan {
   String ulasan = '';
   String? komplain;
 
+  // Id pesanan di server (null = pesanan lokal).
+  int? idServer;
+
   // Sisa waktu untuk mengajukan komplain (2 jam setelah pesanan selesai).
   Duration? get sisaKomplain {
     final t = jam['Selesai'];
@@ -193,6 +197,42 @@ class AppState extends ChangeNotifier {
 
   // Jadwal pengantaran yang dipilih dari banner di Beranda (kosong = belum memilih).
   PilihanSlot? slotPilihan;
+  bool sedangMemuatKatalog = false;
+
+  Future<void>? _katalogSiap;
+
+  AppState() {
+    _katalogSiap = muatKatalogDariServer();
+  }
+
+  Future<void> muatKatalogDariServer() async {
+    sedangMemuatKatalog = true;
+    notifyListeners();
+    try {
+      final rawPasar = await ApiService.ambilPasar();
+      if (rawPasar.isNotEmpty) {
+        daftarPasar
+          ..clear()
+          ..addAll(rawPasar.map(Pasar.fromJson));
+        pasar = daftarPasar.firstWhere(
+          (p) => p.nama == pasar.nama,
+          orElse: () => daftarPasar.first,
+        );
+      }
+
+      final rawProduk = await ApiService.ambilProduk();
+      if (rawProduk.isNotEmpty) {
+        daftarProduk
+          ..clear()
+          ..addAll(rawProduk.map(Produk.fromJson));
+      }
+    } catch (e) {
+      debugPrint('Gagal memuat katalog dari server: $e');
+    } finally {
+      sedangMemuatKatalog = false;
+      notifyListeners();
+    }
+  }
 
   // Keranjang belanja dan riwayat pencarian.
   final List<ItemKeranjang> keranjang = [];
@@ -225,6 +265,7 @@ class AppState extends ChangeNotifier {
     } else {
       keranjang.add(ItemKeranjang(produk: p, jumlah: jumlah, catatan: catatan));
     }
+    _sinkKeranjang(p, jumlah, catatan);
     notifyListeners();
   }
 
@@ -232,9 +273,13 @@ class AppState extends ChangeNotifier {
   void ubahJumlah(Produk p, int jumlah) {
     if (jumlah <= 0) {
       keranjang.removeWhere((i) => i.produk.kode == p.kode);
+      _sinkKeranjang(p, 0, '');
     } else {
       final ada = itemDi(p);
-      if (ada != null) ada.jumlah = jumlah;
+      if (ada != null) {
+        ada.jumlah = jumlah;
+        _sinkKeranjang(p, jumlah, ada.catatan);
+      }
     }
     notifyListeners();
   }
@@ -247,6 +292,7 @@ class AppState extends ChangeNotifier {
 
   void kosongkanKeranjang() {
     keranjang.clear();
+    if (ApiService.sudahMasuk) _antre(() => ApiService.kosongkanKeranjang());
     notifyListeners();
   }
 
@@ -294,6 +340,7 @@ class AppState extends ChangeNotifier {
     this.kontak = kontak;
     _selaraskanAlamatBawaan();
     notifyListeners();
+    masukKeServer();
   }
 
   // ===== Alamat, saldo, dan pembayaran utama (dummy) =====
@@ -444,6 +491,7 @@ class AppState extends ChangeNotifier {
 
   // Keluar: semua data sesi dikosongkan.
   void keluar() {
+    ApiService.keluar();
     nama = '';
     kontak = '';
     _email = null;
@@ -479,7 +527,210 @@ class AppState extends ChangeNotifier {
     return 'LPK-${_dua(t.year % 100)}${_dua(t.month)}${_dua(t.day)}-$urut';
   }
 
-  // Membuat pesanan dari isi keranjang, lalu mengosongkan keranjang.
+
+  // ===== Terhubung ke server =====
+  // Semua perubahan keranjang dikirim ke server satu per satu (antre), supaya urutannya tidak tertukar.
+  Future<void> _antrean = Future<void>.value();
+
+  void _antre(Future<void> Function() kerja) {
+    _antrean = _antrean.then((_) => kerja()).catchError((Object e) {
+      debugPrint('Gagal menyimpan ke server: $e');
+    });
+  }
+
+  void _sinkKeranjang(Produk p, int jumlah, String catatan) {
+    final id = int.tryParse(p.id ?? '');
+    if (!ApiService.sudahMasuk || id == null) return;
+    _antre(() async {
+      await ApiService.setKeranjang(id, jumlah, catatan: catatan);
+    });
+  }
+
+  // Dipanggil setelah OTP benar. Server memakai nomor HP; untuk masuk lewat email atau Google
+  // dipakai akun demo bersama (nomor 81200000000).
+  Future<void> masukKeServer() async {
+    try {
+      final nomor = telepon.length >= 8 ? telepon : '81200000000';
+      final pengguna = await ApiService.masuk(nomor, '123456');
+      if ('${pengguna['nama'] ?? ''}'.isEmpty && nama.isNotEmpty) {
+        await ApiService.ubahProfil({'nama': nama});
+      }
+      await muatDataPengguna();
+    } catch (e) {
+      debugPrint('Gagal masuk ke server: $e');
+    }
+  }
+
+  // Mengambil keranjang dan riwayat pesanan milik pengguna dari server.
+  Future<void> muatDataPengguna() async {
+    await _katalogSiap;
+    try {
+      final k = await ApiService.keranjang();
+      final baru = <ItemKeranjang>[];
+      for (final r in (k['item'] as List).cast<JsonMap>()) {
+        final id = r['produk_id'].toString();
+        for (final p in daftarProduk) {
+          if (p.id == id) {
+            baru.add(ItemKeranjang(produk: p, jumlah: (r['jumlah'] as num).toInt(), catatan: '${r['catatan'] ?? ''}'));
+            break;
+          }
+        }
+      }
+      keranjang
+        ..clear()
+        ..addAll(baru);
+    } catch (e) {
+      debugPrint('Gagal memuat keranjang: $e');
+    }
+    try {
+      final daftar = await ApiService.daftarPesanan();
+      final hasil = <Pesanan>[];
+      for (final r in daftar) {
+        final detail = await ApiService.detailPesanan((r['id'] as num).toInt());
+        hasil.add(_pesananDariServer(detail));
+      }
+      pesanan
+        ..clear()
+        ..addAll(hasil);
+    } catch (e) {
+      debugPrint('Gagal memuat pesanan: $e');
+    }
+    notifyListeners();
+  }
+
+  // Menyamakan keranjang di server dengan keranjang di aplikasi (termasuk catatan).
+  Future<void> _selaraskanKeranjang() async {
+    await _antrean;
+    await ApiService.kosongkanKeranjang();
+    for (final i in keranjang) {
+      final id = int.tryParse(i.produk.id ?? '');
+      if (id == null) {
+        throw ApiGalat(0, 'PRODUK_LOKAL', '${i.produk.nama} belum dimuat dari server. Muat ulang aplikasi.');
+      }
+      await ApiService.setKeranjang(id, i.jumlah, catatan: i.catatan);
+    }
+  }
+
+  // Dicek sebelum pembayaran. Mengembalikan alasan kalau belum bisa dipesan, atau null kalau aman.
+  Future<String?> periksaKeServer({String? voucher}) async {
+    if (!ApiService.sudahMasuk) return 'Sesi masuk berakhir. Silakan masuk lagi.';
+    try {
+      await _selaraskanKeranjang();
+      final h = await ApiService.ringkasan(voucher: voucher);
+      final masalah = h['masalah'];
+      return masalah == null ? null : '${(masalah as JsonMap)['pesan']}';
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  static const List<String> _jamBatch = ['08.00 - 10.00', '10.00 - 12.00', '12.00 - 14.00'];
+
+  Pesanan _pesananDariServer(JsonMap j) {
+    final namaPasar = '${j['pasar']}';
+    ItemPesanan itemDari(JsonMap i) {
+      final id = i['produk_id']?.toString();
+      Produk? asal;
+      for (final x in daftarProduk) {
+        if (x.id == id) {
+          asal = x;
+          break;
+        }
+      }
+      return ItemPesanan(
+        produk: Produk(
+          id: id,
+          pasarId: j['pasar_id']?.toString(),
+          nama: '${i['nama']}',
+          satuan: '${i['satuan']}',
+          lapak: '${i['lapak']}',
+          harga: (i['harga_satuan'] as num).toInt(),
+          kategori: asal?.kategori ?? '',
+          pasar: namaPasar,
+          berkas: asal?.berkas,
+        ),
+        jumlah: (i['jumlah'] as num).toInt(),
+        catatan: '${i['catatan'] ?? ''}',
+      );
+    }
+
+    final kirim = DateTime.parse('${j['tanggal_kirim']}');
+    final sekarang = DateTime.now();
+    final selisihHari = DateTime(kirim.year, kirim.month, kirim.day)
+        .difference(DateTime(sekarang.year, sekarang.month, sekarang.day))
+        .inDays;
+    final batch = (j['batch'] as num).toInt();
+    final p = Pesanan(
+      kode: '${j['kode']}',
+      waktu: DateTime.parse('${j['dibuat_pada']}').toLocal(),
+      status: '${j['status']}',
+      pasar: namaPasar,
+      item: [for (final i in (j['item'] as List).cast<JsonMap>()) itemDari(i)],
+      alamat: '${j['alamat']}',
+      penerima: '${j['penerima']}',
+      hp: '${j['hp']}',
+      hariKirim: selisihHari == 0 ? 'Hari ini' : (selisihHari == 1 ? 'Besok' : labelTanggal(kirim)),
+      slotNama: 'Batch $batch',
+      slotJam: _jamBatch[batch - 1],
+      metode: '${j['metode_bayar']}',
+      voucher: j['voucher_kode'] as String?,
+      subtotal: (j['subtotal'] as num).toInt(),
+      ongkir: (j['ongkir'] as num).toInt(),
+      biayaLayanan: (j['biaya_layanan'] as num).toInt(),
+      diskon: (j['diskon'] as num).toInt(),
+      total: (j['total'] as num).toInt(),
+    );
+    p.idServer = (j['id'] as num).toInt();
+    p.bintang = j['bintang'] == null ? null : (j['bintang'] as num).toInt();
+    p.ulasan = '${j['ulasan'] ?? ''}';
+    p.komplain = j['komplain'] as String?;
+    for (final r in (j['riwayat'] as List).cast<JsonMap>()) {
+      p.jam['${r['status']}'] = DateTime.parse('${r['waktu']}').toLocal();
+    }
+    return p;
+  }
+
+  // Membuat pesanan di server dari isi keranjang. Melempar ApiGalat (pesannya siap ditampilkan) kalau ditolak.
+  // hari: 0 = hari ini, 1 = besok. batch: 1, 2, atau 3.
+  Future<Pesanan> buatPesananServer({
+    required String alamat,
+    required String penerima,
+    required String hp,
+    required int hari,
+    required int batch,
+    required String metode,
+    String? voucher,
+    String catatanKurir = '',
+  }) async {
+    if (!ApiService.sudahMasuk) {
+      throw ApiGalat(401, 'BELUM_MASUK', 'Sesi masuk berakhir. Silakan masuk lagi.');
+    }
+    await _selaraskanKeranjang();
+    final hasil = await ApiService.buatPesanan(
+      alamat: {'penerima': penerima, 'hp': hp, 'alamat': alamat},
+      hari: hari,
+      batch: batch,
+      metodeBayar: metode,
+      voucher: voucher,
+      catatanKurir: catatanKurir,
+    );
+    final id = (hasil['id'] as num).toInt();
+    if (!metodeCOD(metode)) {
+      try {
+        await ApiService.bayarPesanan(id); // pembayaran dummy
+      } catch (e) {
+        debugPrint('Gagal menandai lunas: $e');
+      }
+    }
+    final p = _pesananDariServer(await ApiService.detailPesanan(id));
+    pesanan.insert(0, p);
+    slotPilihan = null;
+    keranjang.clear();
+    notifyListeners();
+    return p;
+  }
+
+  // (Lama, hanya lokal) Membuat pesanan dari isi keranjang, lalu mengosongkan keranjang.
   Pesanan buatPesanan({
     required String alamat,
     required String penerima,

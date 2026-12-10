@@ -124,10 +124,10 @@ class ImagePlaceholder extends StatelessWidget {
         children: [
           Container(color: warna),
           Image.asset(
-            '$gambar.jpg',
+            '$gambar.png',
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => Image.asset(
-              '$gambar.png',
+              '$gambar.jpg',
               fit: BoxFit.cover,
               errorBuilder: (context, error2, stackTrace2) => const SizedBox.shrink(),
             ),

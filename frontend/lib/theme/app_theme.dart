@@ -19,7 +19,7 @@ class AppColors {
 class AppTheme {
   static ThemeData get light {
     return ThemeData(
-      fontFamily: GoogleFonts.openSans().fontFamily,
+      fontFamily: GoogleFonts.poppins().fontFamily,
       useMaterial3: true,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.red)
@@ -36,6 +36,21 @@ class AppTheme {
           fontWeight: FontWeight.w700,
         ),
       ),
+  elevatedButtonTheme: ElevatedButtonThemeData(
+  style: ElevatedButton.styleFrom(
+  textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+  ),
+),
+  textButtonTheme: TextButtonThemeData(
+  style: TextButton.styleFrom(
+  textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+  ),
+),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+  style: OutlinedButton.styleFrom(
+  textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w500),
+  ),
+),
     );
   }
 }

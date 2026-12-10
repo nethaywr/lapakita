@@ -1,20 +1,35 @@
-// Data contoh (dummy). Nanti diganti data asli dari server.
+// Data contoh (dummy) sebagai cadangan awal sebelum data server masuk.
 
 class Pasar {
+  final String? id;
   final String nama;
   final String jarak;
   final String jam;
   final bool dalamJangkauan;
 
   const Pasar({
+    this.id,
     required this.nama,
     required this.jarak,
     required this.jam,
     required this.dalamJangkauan,
   });
+
+  factory Pasar.fromJson(Map<String, dynamic> json) {
+    final jarakKm = json['jarak_km'].toString().replaceAll('.', ',');
+    return Pasar(
+      id: json['id']?.toString(),
+      nama: json['nama'] ?? '',
+      jarak: '$jarakKm km',
+      jam: 'Buka ${json['jam_buka']} - ${json['jam_tutup']}',
+      dalamJangkauan: json['dalam_jangkauan'] ?? true,
+    );
+  }
 }
 
 class Produk {
+  final String? id;
+  final String? pasarId;
   final String nama;
   final String satuan;
   final String lapak;
@@ -23,9 +38,11 @@ class Produk {
   final String pasar;
   final String deskripsi;
   final bool habis;
-  final String? berkas; // nama file gambar kalau berbeda dari nama produk
+  final String? berkas;
 
   const Produk({
+    this.id,
+    this.pasarId,
     required this.nama,
     required this.satuan,
     required this.lapak,
@@ -37,14 +54,31 @@ class Produk {
     this.berkas,
   });
 
+  factory Produk.fromJson(Map<String, dynamic> json) {
+    return Produk(
+      id: json['id']?.toString(),
+      pasarId: json['pasar_id']?.toString(),
+      nama: json['nama'] ?? '',
+      satuan: json['satuan'] ?? '',
+      lapak: json['lapak'] ?? '',
+      harga: (json['harga'] as num).toInt(),
+      kategori: json['kategori'] ?? '',
+      pasar: json['pasar'] ?? '',
+      deskripsi: json['deskripsi'] ?? 'Segar, dipilih langsung dari lapak di pasar. Harga tetap, sudah termasuk biaya belanja.',
+      habis: !(json['tersedia'] ?? true),
+      berkas: json['berkas_gambar'],
+    );
+  }
+
   // Pengenal unik produk (nama + pasar).
   String get kode => '$pasar|$nama';
 
-  // Alamat file gambar (tanpa akhiran .jpg atau .png).
-  // Contoh: "Bawang Merah" -> assets/images/produk/bawang_merah
+ // Alamat file gambar (tanpa akhiran .jpg atau .png).
   String get gambarDasar {
-    final slug =
-        berkas ?? nama.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    const alias = {'Cumi-Cumi': 'cumi'};
+    final slug = berkas ??
+        alias[nama] ??
+        nama.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
     return 'assets/images/produk/$slug';
   }
 }
@@ -52,7 +86,7 @@ class Produk {
 const String pWono = 'Pasar Wonokromo';
 const String pKarah = 'Pasar Karah';
 
-const List<Pasar> daftarPasar = [
+List<Pasar> daftarPasar = [
   Pasar(
     nama: pWono,
     jarak: '1,2 km',
@@ -92,7 +126,7 @@ const List<String> namaKategori = [
   'Semua Kategori',
 ];
 
-const List<Produk> daftarProduk = [
+List<Produk> daftarProduk = [
   // ---------- Pasar Wonokromo: Sayur (16 produk) ----------
   Produk(nama: 'Bayam', satuan: '1 ikat', lapak: 'Lapak Bu Sari, Los B', harga: 4000, kategori: 'Sayur', pasar: pWono),
   Produk(nama: 'Kangkung', satuan: '1 ikat', lapak: 'Lapak Bu Sari, Los B', harga: 4000, kategori: 'Sayur', pasar: pWono),

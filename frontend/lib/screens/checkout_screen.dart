@@ -87,7 +87,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String get _hp => _hpKhusus ?? _alamatDipilih.hp;
   String get _alamat => _alamatDipilih.alamat;
   String get _catatan {
-    final c = _catatanKhusus ?? _alamatDipilih.catatan;
+    final c = _catatanKhusus ?? ''; // awalnya kosong, diisi manual per pesanan
     return c.isEmpty ? 'Tambah catatan untuk kurir' : c;
   }
 
@@ -117,7 +117,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _ubahCatatan() async {
     final hasil = await _ubahTeks(
       'Catatan untuk kurir',
-      _catatanKhusus ?? _alamatDipilih.catatan,
+      _catatanKhusus ?? '',
       'Contoh: rumah cat putih, pagar hitam',
       TextInputType.text,
     );
@@ -284,6 +284,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _pilihMetode();
       return;
     }
+    // Cek ke server dulu (keranjang, minimum belanja, voucher) sebelum pembayaran.
+    final masalah = await appState.periksaKeServer(voucher: _voucher?.kode);
+    if (!mounted) return;
+    if (masalah != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(masalah)));
+      return;
+    }
     if (metodeCOD(metode)) {
       _selesaikan();
       return;
@@ -296,26 +303,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (berhasil == true && mounted) _selesaikan();
   }
 
-  // Membuat pesanan dan membuka layar "Pembayaran berhasil".
-  void _selesaikan() {
-    _selesai = true;
-    final slot = _slotTerpilih!;
-    final pesanan = appState.buatPesanan(
-      alamat: _alamat,
-      penerima: _nama,
-      hp: _hp,
-      hariKirim: _namaHari,
-      slotNama: slot.nama,
-      slotJam: slot.jam,
-      metode: _metode!,
-      voucher: _voucher?.kode,
-      ongkir: _ongkir,
-      diskon: _diskon,
-    );
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => BayarBerhasilScreen(pesanan: pesanan)),
-      (rute) => rute.isFirst,
-    );
+  bool _memproses = false;
+
+  // Membuat pesanan di server dan membuka layar "Pembayaran berhasil".
+  Future<void> _selesaikan() async {
+    if (_memproses) return;
+    _memproses = true;
+    _selesai = true; // supaya layar tidak sempat menampilkan "keranjang kosong"
+    final pilihan = _pilihanSlot!;
+    try {
+      final pesanan = await appState.buatPesananServer(
+        alamat: _alamat,
+        penerima: _nama,
+        hp: _hp,
+        hari: pilihan.hari,
+        batch: pilihan.slot + 1,
+        metode: _metode!,
+        voucher: _voucher?.kode,
+        catatanKurir: _catatanKhusus ?? '',
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => BayarBerhasilScreen(pesanan: pesanan)),
+        (rute) => rute.isFirst,
+      );
+    } catch (e) {
+      _selesai = false;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      _memproses = false;
+    }
   }
 
   Widget _kartuNav({
@@ -425,7 +444,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           children: [
                             const Icon(Icons.edit_note, color: AppColors.grey),
                             const SizedBox(width: 12),
-                            Expanded(child: Text(_catatan, style: const TextStyle(fontSize: 13))),
+                            Expanded(
+                              child: Text(
+                                _catatan,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: (_catatanKhusus ?? '').isEmpty ? AppColors.grey : AppColors.ink,
+                                ),
+                              ),
+                            ),
                             const Icon(Icons.edit_outlined, size: 16, color: AppColors.grey),
                           ],
                         ),
