@@ -1,5 +1,5 @@
 // Aturan jadwal pengantaran. Sama dengan checkout_data.dart di aplikasi.
-const BUKA_PESAN = 6 * 60; // pemesanan hari ini dibuka 06.00
+const BUKA_PESAN = 6 * 60; // batas pesan Batch 1 hari ini pukul 06.00
 const DURASI_BELANJA = 120; // picker butuh 2 jam belanja sebelum pasar tutup
 
 const dua = (n) => String(n).padStart(2, '0');
@@ -45,22 +45,27 @@ function batasPesan(tutupMenit) {
 function slotUntuk(hari, tutupMenit, menitSekarang) {
   const besok = hari === 1;
   const b = batasPesan(tutupMenit);
-  const buka = menitSekarang >= BUKA_PESAN;
   return [
-    { batch: 1, nama: 'Batch 1', jam: '08.00 - 10.00', batas: 'Pesan sebelum 06.00', tersedia: besok },
+    {
+      batch: 1,
+      nama: 'Batch 1',
+      jam: '08.00 - 10.00',
+      batas: 'Pesan sebelum 06.00',
+      tersedia: besok || menitSekarang < BUKA_PESAN,
+    },
     {
       batch: 2,
       nama: 'Batch 2',
       jam: '10.00 - 12.00',
       batas: `Pesan sebelum ${labelJam(b.batch1)}`,
-      tersedia: besok || (b.batch1 > BUKA_PESAN && buka && menitSekarang < b.batch1),
+      tersedia: besok || (b.batch1 > BUKA_PESAN && menitSekarang < b.batch1),
     },
     {
       batch: 3,
       nama: 'Batch 3',
       jam: '12.00 - 14.00',
       batas: `Pesan sebelum ${labelJam(b.batch2)}`,
-      tersedia: besok || (b.batch2 > BUKA_PESAN && buka && menitSekarang < b.batch2),
+      tersedia: besok || (b.batch2 > BUKA_PESAN && menitSekarang < b.batch2),
     },
   ];
 }

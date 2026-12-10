@@ -19,7 +19,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 2), () {
+    _timer = Timer(const Duration(seconds: 4), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const MasukScreen()),
@@ -37,27 +37,36 @@ class _SplashScreenState extends State<SplashScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.red,
-      body: Center(
+      body: SafeArea(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Image.asset(
-              'assets/images/logo_lapakita.png',
-              width: 230,
-              errorBuilder: (context, error, stackTrace) => const Text(
-                'Lapakita',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 38,
-                  fontWeight: FontWeight.w700,
+            Expanded(
+              child: Center(
+                child: Image.asset(
+                  'assets/images/logo_lapakita.png',
+                  width: 135,
+                  errorBuilder: (context, error, stackTrace) => const Text(
+                    'Lapakita',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Belanja segar dari pasar\nterdekat, tinggal klik',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 15, height: 1.5),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 24),
+              child: Text(
+                '© 2026 Lapakita',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: 0.4,
+                ),
+              ),
             ),
           ],
         ),

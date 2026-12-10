@@ -130,9 +130,6 @@ DateTime waktuSekarang() {
 }
 
 // Batas akhir memesan Batch 2 dan Batch 3 di pasar yang dipilih (menit sejak 00.00).
-// Dihitung dari jam tutup pasar: batch terakhir harus dipesan [durasiBelanjaMenit]
-// sebelum pasar tutup, dan batch pertama 2 jam sebelum batch terakhir.
-// Pemesanan hari ini dibuka pukul 06.00, jadi batas harus lebih dari itu.
 class _BatasPesan {
   final int batch1;
   final int batch2;
@@ -156,11 +153,24 @@ List<Slot> slotUntuk(int hari) {
   final besok = hari == 1;
   final batas = _batasPesan();
   return [
-    Slot('Batch 1', '08.00 - 10.00', 'Pesan sebelum 06.00', tersedia: besok),
-    Slot('Batch 2', '10.00 - 12.00', 'Pesan sebelum ${labelJam(batas.batch1)}',
-        tersedia: besok || (batas.batch1 > _bukaPesan && menit < batas.batch1)),
-    Slot('Batch 3', '12.00 - 14.00', 'Pesan sebelum ${labelJam(batas.batch2)}',
-        tersedia: besok || (batas.batch2 > _bukaPesan && menit < batas.batch2)),
+    Slot(
+      'Batch 1',
+      '08.00 - 10.00',
+      'Pesan sebelum 06.00',
+      tersedia: besok || menit < _bukaPesan,
+    ),
+    Slot(
+      'Batch 2',
+      '10.00 - 12.00',
+      'Pesan sebelum ${labelJam(batas.batch1)}',
+      tersedia: besok || (batas.batch1 > _bukaPesan && menit < batas.batch1),
+    ),
+    Slot(
+      'Batch 3',
+      '12.00 - 14.00',
+      'Pesan sebelum ${labelJam(batas.batch2)}',
+      tersedia: besok || (batas.batch2 > _bukaPesan && menit < batas.batch2),
+    ),
   ];
 }
 
@@ -190,11 +200,11 @@ StatusBatch statusBatchSekarang() {
 
   if (sekarang.isBefore(pukul(_bukaPesan))) {
     return StatusBatch(
-      keterangan: 'Pemesanan hari ini belum dibuka',
-      judul: 'Pemesanan dibuka pukul 06.00',
-      labelHitung: 'Dibuka dalam',
+      keterangan: 'Batch 1 · Kirim 08.00 - 10.00',
+      judul: 'Pesan sebelum 06.00 untuk dikirim pagi ini',
+      labelHitung: 'Sisa waktu',
       target: pukul(_bukaPesan),
-      buka: false,
+      buka: true,
     );
   }
   if (batas.batch1 > _bukaPesan && sekarang.isBefore(pukul(batas.batch1))) {
