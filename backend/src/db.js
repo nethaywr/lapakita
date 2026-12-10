@@ -12,12 +12,12 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-
-// Semua waktu dihitung dengan zona Asia/Jakarta.
-pool.on('connect', (client) => {
-  client.query("SET TIME ZONE 'Asia/Jakarta'");
+// Semua waktu dihitung dengan zona Asia/Jakarta (diatur langsung saat koneksi dibuka).
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  options: '-c timezone=Asia/Jakarta',
 });
+
 
 // Menjalankan beberapa query sekaligus; kalau ada yang gagal, semuanya dibatalkan.
 async function transaksi(fn) {

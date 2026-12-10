@@ -22,6 +22,7 @@ class Alamat {
   String alamat;
   String catatan;
   bool bawaan; // alamat contoh bawaan, ikut berubah mengikuti profil
+  int? idServer; // id di server (null = belum tersimpan)
 
   Alamat({
     required this.id,
@@ -366,6 +367,7 @@ class AppState extends ChangeNotifier {
     final baru = Alamat(id: _idBerikut++, label: label, penerima: penerima, hp: hp, alamat: alamat, catatan: catatan);
     daftarAlamat.add(baru);
     if (utama) idUtama = baru.id;
+    _kirimAlamatBaru(baru, utama);
     notifyListeners();
     return baru;
   }
@@ -386,6 +388,12 @@ class AppState extends ChangeNotifier {
     a.catatan = catatan;
     a.bawaan = false;
     if (utama) idUtama = a.id;
+    _antre(() async {
+      final id = a.idServer;
+      if (!ApiService.sudahMasuk || id == null) return;
+      await ApiService.ubahAlamat(id, {'label': label, 'penerima': penerima, 'hp': hp, 'alamat': alamat, 'catatan': catatan});
+      if (utama) await ApiService.jadikanAlamatUtama(id);
+    });
     notifyListeners();
   }
 
@@ -393,13 +401,24 @@ class AppState extends ChangeNotifier {
   bool hapusAlamat(Alamat a) {
     if (daftarAlamat.length <= 1) return false;
     daftarAlamat.removeWhere((x) => x.id == a.id);
-    if (idUtama == a.id) idUtama = daftarAlamat.first.id;
+    final utamaBaru = idUtama == a.id;
+    if (utamaBaru) idUtama = daftarAlamat.first.id;
+    _antre(() async {
+      final id = a.idServer;
+      if (!ApiService.sudahMasuk || id == null) return;
+      await ApiService.hapusAlamat(id);
+    });
     notifyListeners();
     return true;
   }
 
   void jadikanUtama(Alamat a) {
     idUtama = a.id;
+    _antre(() async {
+      final id = a.idServer;
+      if (!ApiService.sudahMasuk || id == null) return;
+      await ApiService.jadikanAlamatUtama(id);
+    });
     notifyListeners();
   }
 
@@ -561,9 +580,70 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Mengambil keranjang dan riwayat pesanan milik pengguna dari server.
+
+  // Menyimpan alamat baru ke server. Id server dicatat setelah server menjawab.
+  void _kirimAlamatBaru(Alamat a, bool utama) {
+    if (!ApiService.sudahMasuk) return;
+    _antre(() async {
+      final r = await ApiService.tambahAlamat({
+        'label': a.label,
+        'penerima': a.penerima,
+        'hp': a.hp,
+        'alamat': a.alamat,
+        'catatan': a.catatan,
+        'bawaan': utama,
+      });
+      a.idServer = (r['id'] as num).toInt();
+    });
+  }
+
+  // Alamat dari server menggantikan alamat di aplikasi. Kalau server masih kosong,
+  // alamat di aplikasi (termasuk alamat contoh) disimpan ke server.
+  Future<void> _muatAlamat() async {
+    final daftar = await ApiService.daftarAlamat();
+    if (daftar.isEmpty) {
+      for (final a in List<Alamat>.of(daftarAlamat)) {
+        final r = await ApiService.tambahAlamat({
+          'label': a.label,
+          'penerima': a.penerima,
+          'hp': a.hp,
+          'alamat': a.alamat,
+          'catatan': a.catatan,
+          'bawaan': a.id == idUtama,
+        });
+        a.idServer = (r['id'] as num).toInt();
+      }
+      return;
+    }
+    daftarAlamat.clear();
+    var terbesar = 0;
+    for (final r in daftar) {
+      final id = (r['id'] as num).toInt();
+      if (id > terbesar) terbesar = id;
+      final a = Alamat(
+        id: id,
+        label: '${r['label']}',
+        penerima: '${r['penerima']}',
+        hp: '${r['hp']}',
+        alamat: '${r['alamat']}',
+        catatan: '${r['catatan'] ?? ''}',
+      );
+      a.idServer = id;
+      daftarAlamat.add(a);
+      if (r['bawaan'] == true) idUtama = id;
+    }
+    if (!daftarAlamat.any((a) => a.id == idUtama)) idUtama = daftarAlamat.first.id;
+    _idBerikut = terbesar + 1;
+  }
+
+  // Mengambil alamat, keranjang, dan riwayat pesanan milik pengguna dari server.
   Future<void> muatDataPengguna() async {
     await _katalogSiap;
+    try {
+      await _muatAlamat();
+    } catch (e) {
+      debugPrint('Gagal memuat alamat: $e');
+    }
     try {
       final k = await ApiService.keranjang();
       final baru = <ItemKeranjang>[];
@@ -601,11 +681,27 @@ class AppState extends ChangeNotifier {
   // Menyamakan keranjang di server dengan keranjang di aplikasi (termasuk catatan).
   Future<void> _selaraskanKeranjang() async {
     await _antrean;
+    // Produk dari data contoh (tanpa id server): muat ulang katalog dari server, lalu ganti isinya.
+    if (keranjang.any((i) => i.produk.id == null)) {
+      await muatKatalogDariServer();
+      final lama = List<ItemKeranjang>.of(keranjang);
+      keranjang.clear();
+      for (final i in lama) {
+        Produk? baru;
+        for (final x in daftarProduk) {
+          if (x.id != null && x.kode == i.produk.kode) {
+            baru = x;
+            break;
+          }
+        }
+        keranjang.add(ItemKeranjang(produk: baru ?? i.produk, jumlah: i.jumlah, catatan: i.catatan));
+      }
+    }
     await ApiService.kosongkanKeranjang();
     for (final i in keranjang) {
       final id = int.tryParse(i.produk.id ?? '');
       if (id == null) {
-        throw ApiGalat(0, 'PRODUK_LOKAL', '${i.produk.nama} belum dimuat dari server. Muat ulang aplikasi.');
+        throw ApiGalat(0, 'PRODUK_LOKAL', 'Data produk belum bisa dimuat dari server. Pastikan backend jalan, lalu coba lagi.');
       }
       await ApiService.setKeranjang(id, i.jumlah, catatan: i.catatan);
     }
