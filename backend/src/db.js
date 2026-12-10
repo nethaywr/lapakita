@@ -18,6 +18,28 @@ const pool = new Pool({
   options: '-c timezone=Asia/Jakarta',
 });
 
+// Pastikan tabel mutasi_saldo dan pesan_chat tersedia.
+pool
+  .query(`
+    CREATE TABLE IF NOT EXISTS mutasi_saldo (
+      id BIGSERIAL PRIMARY KEY,
+      pengguna_id BIGINT NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+      keterangan TEXT NOT NULL,
+      jumlah INTEGER NOT NULL,
+      status VARCHAR(40),
+      dibuat_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS pesan_chat (
+      id BIGSERIAL PRIMARY KEY,
+      pengguna_id BIGINT NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+      pesanan_kode VARCHAR(40) NOT NULL,
+      peran VARCHAR(20) NOT NULL,
+      teks TEXT NOT NULL,
+      dari_saya BOOLEAN NOT NULL,
+      dibuat_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `)
+  .catch((e) => console.error('Gagal memastikan tabel tambahan:', e.message));
 
 // Menjalankan beberapa query sekaligus; kalau ada yang gagal, semuanya dibatalkan.
 async function transaksi(fn) {
@@ -38,6 +60,5 @@ async function transaksi(fn) {
 module.exports = {
   pool,
   transaksi,
-  // Pakai: const { rows } = await db.query('SELECT ... WHERE id = $1', [id]);
   query: (teks, nilai) => pool.query(teks, nilai),
 };

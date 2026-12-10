@@ -17,6 +17,8 @@ app.use('/api/keranjang', require('./routes/keranjang'));
 app.use('/api/jadwal', require('./routes/jadwal'));
 app.use('/api/voucher', require('./routes/voucher'));
 app.use('/api/pesanan', require('./routes/pesanan'));
+app.use('/api/chat', require('./routes/chat'));
+app.use('/api/simulasi', require('./routes/simulasi'));
 
 app.use(tidakDitemukan);
 app.use(penangananGalat);

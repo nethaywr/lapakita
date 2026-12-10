@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart';
+import '../services/api.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
-// Tarik saldo ke e-wallet atau rekening bank. Dummy: tidak ada uang yang benar-benar dikirim.
+// Tarik saldo ke e-wallet atau rekening bank.
 class TarikSaldoScreen extends StatefulWidget {
   const TarikSaldoScreen({super.key});
 
@@ -20,6 +21,7 @@ class _TarikSaldoScreenState extends State<TarikSaldoScreen> {
   final _nomor = TextEditingController();
   final _nominal = TextEditingController();
   String? _tujuan;
+  bool _sedangKirim = false;
 
   // Terisi setelah penarikan diajukan.
   bool _berhasil = false;
@@ -42,7 +44,8 @@ class _TarikSaldoScreenState extends State<TarikSaldoScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
   }
 
-  void _ajukan() {
+  Future<void> _ajukan() async {
+    if (_sedangKirim) return;
     final tujuan = _tujuan;
     final nomor = _nomor.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (tujuan == null) {
@@ -61,13 +64,24 @@ class _TarikSaldoScreenState extends State<TarikSaldoScreen> {
       _pesan('Saldo tidak cukup');
       return;
     }
-    appState.tarikSaldo(jumlah: _jumlah, tujuan: tujuan, nomor: nomor);
-    setState(() {
-      _berhasil = true;
-      _jumlahTarik = _jumlah;
-      _tujuanAkhir = tujuan;
-      _nomorAkhir = nomor;
-    });
+
+    setState(() => _sedangKirim = true);
+    try {
+      await appState.tarikSaldoServer(jumlah: _jumlah, tujuan: tujuan, nomor: nomor);
+      if (!mounted) return;
+      setState(() {
+        _berhasil = true;
+        _jumlahTarik = _jumlah;
+        _tujuanAkhir = tujuan;
+        _nomorAkhir = nomor;
+      });
+    } on ApiGalat catch (e) {
+      if (mounted) _pesan(e.pesan);
+    } catch (_) {
+      if (mounted) _pesan('Gagal mengajukan penarikan saldo');
+    } finally {
+      if (mounted) setState(() => _sedangKirim = false);
+    }
   }
 
   Widget _judul(String teks) {
@@ -194,7 +208,10 @@ class _TarikSaldoScreenState extends State<TarikSaldoScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: PrimaryButton(label: 'Tarik saldo', onPressed: _ajukan),
+          child: PrimaryButton(
+            label: _sedangKirim ? 'Memproses...' : 'Tarik saldo',
+            onPressed: _sedangKirim ? null : _ajukan,
+          ),
         ),
       ],
     );

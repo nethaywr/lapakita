@@ -20,15 +20,19 @@ class LapakitaApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       scrollBehavior: const AppScrollBehavior(),
-      // Supaya di Chrome tampilannya selebar HP (maksimal 430 piksel)
+      // Supaya di Chrome tampilannya selebar HP (maksimal 430 piksel) dengan skala teks proporsional
       builder: (context, child) {
-        return ColoredBox(
-          color: const Color(0xFFE3E6DE),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: child ?? const SizedBox.shrink(),
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(textScaler: const TextScaler.linear(0.92)),
+          child: ColoredBox(
+            color: const Color(0xFFE3E6DE),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

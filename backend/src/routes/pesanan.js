@@ -19,7 +19,6 @@ function ambilId(req) {
   return id;
 }
 
-// POST /api/pesanan/ringkasan {voucher?} : hitung harga dari keranjang (belum menyimpan apa-apa).
 router.post(
   '/ringkasan',
   bungkus(async (req, res) => {
@@ -28,7 +27,6 @@ router.post(
   }),
 );
 
-// POST /api/pesanan {alamat? {penerima, hp, alamat} atau alamat_id?, hari, batch, metode_bayar, voucher?, catatan_kurir?}
 router.post(
   '/',
   bungkus(async (req, res) => {
@@ -53,7 +51,6 @@ router.post(
   }),
 );
 
-// GET /api/pesanan : riwayat, terbaru di atas.
 router.get(
   '/',
   bungkus(async (req, res) => {
@@ -70,7 +67,6 @@ router.get(
   }),
 );
 
-// GET /api/pesanan/:id : detail lengkap dengan barang dan riwayat status.
 router.get(
   '/:id',
   bungkus(async (req, res) => {
@@ -93,7 +89,6 @@ router.get(
   }),
 );
 
-// POST /api/pesanan/:id/bayar : tandai sudah dibayar (pembayaran dummy, tanpa gateway sungguhan).
 router.post(
   '/:id/bayar',
   bungkus(async (req, res) => {
@@ -106,6 +101,32 @@ router.post(
     );
     if (rows.length === 0) throw new GalatApi(409, 'TIDAK_BISA_BAYAR', 'Pesanan ini tidak bisa dibayar online');
     res.json({ data: rows[0] });
+  }),
+);
+
+// POST /api/pesanan/:id/batal : membatalkan pesanan oleh pembeli.
+router.post(
+  '/:id/batal',
+  bungkus(async (req, res) => {
+    const id = ambilId(req);
+    const hasil = await db.transaksi((k) => pesanan.batalkanPesanan(k, req.penggunaId, id));
+    res.json({ data: hasil });
+  }),
+);
+
+router.post(
+  '/:id/ulasan',
+  bungkus(async (req, res) => {
+    const hasil = await pesanan.beriUlasan(db, req.penggunaId, ambilId(req), req.body.bintang, req.body.ulasan);
+    res.json({ data: hasil });
+  }),
+);
+
+router.post(
+  '/:id/komplain',
+  bungkus(async (req, res) => {
+    const hasil = await pesanan.ajukanKomplain(db, req.penggunaId, ambilId(req), req.body.teks);
+    res.json({ data: hasil });
   }),
 );
 

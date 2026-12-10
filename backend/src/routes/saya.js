@@ -6,6 +6,8 @@ const { wajibMasuk } = require('../middleware/auth');
 const router = express.Router();
 router.use(wajibMasuk);
 
+const MINIMUM_TARIK = 10000;
+
 async function profil(id) {
   const { rows } = await db.query(
     `SELECT id, telepon, nama, email, bahasa, notifikasi, metode_utama, saldo
@@ -49,6 +51,57 @@ router.put(
       await db.query(`UPDATE pengguna SET ${sets.join(', ')} WHERE id = $${nilai.length}`, nilai);
     }
     res.json({ data: await profil(req.penggunaId) });
+  }),
+);
+
+// GET /api/saya/saldo : melihat saldo dan riwayat mutasi.
+router.get(
+  '/saldo',
+  bungkus(async (req, res) => {
+    const dataProfil = await profil(req.penggunaId);
+    if (!dataProfil) throw new GalatApi(401, 'BELUM_MASUK', 'Akun tidak ditemukan');
+    const { rows: mutasi } = await db.query(
+      `SELECT id, keterangan, jumlah, status, dibuat_pada AS waktu
+       FROM mutasi_saldo WHERE pengguna_id = $1 ORDER BY dibuat_pada DESC, id DESC`,
+      [req.penggunaId],
+    );
+    res.json({ data: { saldo: dataProfil.saldo, mutasi } });
+  }),
+);
+
+// POST /api/saya/saldo/tarik : mengajukan penarikan saldo.
+router.post(
+  '/saldo/tarik',
+  bungkus(async (req, res) => {
+    const jumlah = Number(req.body.jumlah);
+    const tujuan = String(req.body.tujuan || '').trim().slice(0, 40);
+    const nomor = String(req.body.nomor || '').replace(/[^0-9]/g, '');
+
+    if (!tujuan) throw new GalatApi(400, 'TUJUAN_KOSONG', 'Pilih tujuan penarikan dulu');
+    if (nomor.length < 8 || nomor.length > 16) throw new GalatApi(400, 'NOMOR_SALAH', 'Nomor tujuan belum benar');
+    if (!Number.isInteger(jumlah) || jumlah < MINIMUM_TARIK) {
+      throw new GalatApi(400, 'NOMINAL_KURANG', `Penarikan minimal Rp ${MINIMUM_TARIK.toLocaleString('id-ID')}`);
+    }
+
+    const hasil = await db.transaksi(async (k) => {
+      const { rows } = await k.query('SELECT saldo FROM pengguna WHERE id = $1 FOR UPDATE', [req.penggunaId]);
+      if (rows.length === 0) throw new GalatApi(401, 'BELUM_MASUK', 'Akun tidak ditemukan');
+      if (jumlah > rows[0].saldo) throw new GalatApi(409, 'SALDO_KURANG', 'Saldo tidak cukup');
+
+      const { rows: updated } = await k.query(
+        'UPDATE pengguna SET saldo = saldo - $1 WHERE id = $2 RETURNING saldo',
+        [jumlah, req.penggunaId],
+      );
+      const { rows: mutasiBaru } = await k.query(
+        `INSERT INTO mutasi_saldo (pengguna_id, keterangan, jumlah, status)
+         VALUES ($1, $2, $3, 'Diproses')
+         RETURNING id, keterangan, jumlah, status, dibuat_pada AS waktu`,
+        [req.penggunaId, `Tarik saldo ke ${tujuan} (${nomor})`, -jumlah],
+      );
+      return { saldo: updated[0].saldo, mutasi: mutasiBaru[0] };
+    });
+
+    res.json({ data: hasil });
   }),
 );
 

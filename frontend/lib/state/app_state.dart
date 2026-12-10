@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import '../data/checkout_data.dart';
 import '../data/dummy_data.dart';
 
-// Satu baris di keranjang.
 class ItemKeranjang {
   final Produk produk;
   int jumlah;
@@ -13,16 +12,15 @@ class ItemKeranjang {
   ItemKeranjang({required this.produk, this.jumlah = 1, this.catatan = ''});
 }
 
-// Satu alamat pengantaran.
 class Alamat {
   final int id;
-  String label; // Rumah, Kantor, Lainnya
+  String label;
   String penerima;
   String hp;
   String alamat;
   String catatan;
-  bool bawaan; // alamat contoh bawaan, ikut berubah mengikuti profil
-  int? idServer; // id di server (null = belum tersimpan)
+  bool bawaan;
+  int? idServer;
 
   Alamat({
     required this.id,
@@ -41,16 +39,15 @@ Alamat _alamatBawaan() => Alamat(
       penerima: 'Netha',
       hp: '0812 3456 7890',
       alamat: 'Jl. Wonokromo Raya No. 12, Surabaya',
-      catatan: 'rumah cat putih, pagar hitam',
+      catatan: '',
       bawaan: true,
     );
 
-// Satu catatan keluar-masuk saldo pengembalian dana.
 class MutasiSaldo {
   final String keterangan;
-  final int jumlah; // positif = masuk, negatif = keluar
+  final int jumlah;
   final DateTime waktu;
-  final String? status; // mis. 'Diproses' untuk penarikan
+  final String? status;
 
   const MutasiSaldo({
     required this.keterangan,
@@ -60,20 +57,17 @@ class MutasiSaldo {
   });
 }
 
-// Aturan penarikan saldo (dummy).
 const int minimumTarik = 10000;
 const int biayaTarik = 2500;
 
-// Tawaran dari picker saat ada barang habis. Hanya muncul lewat tombol simulasi.
 class TawaranStok {
   final ItemPesanan item;
-  final Produk? pengganti; // null = tidak ada pengganti yang cocok
-  String? hasil; // null = menunggu jawaban, atau 'ganti' / 'hapus' / 'batal'
+  final Produk? pengganti;
+  String? hasil;
 
   TawaranStok({required this.item, this.pengganti});
 }
 
-// Satu pesan di chat (dengan picker atau kurir).
 class PesanChat {
   final String teks;
   final bool dariSaya;
@@ -88,7 +82,6 @@ class PesanChat {
   });
 }
 
-// Satu produk di dalam pesanan.
 class ItemPesanan {
   final Produk produk;
   final int jumlah;
@@ -110,10 +103,8 @@ const List<String> _bulanSingkat = [
 
 String _dua(int n) => n.toString().padLeft(2, '0');
 
-// Contoh: 14.05
 String formatJam(DateTime t) => '${_dua(t.hour)}.${_dua(t.minute)}';
 
-// Satu pesanan di riwayat.
 class Pesanan {
   final String kode;
   final DateTime waktu;
@@ -134,18 +125,26 @@ class Pesanan {
   final int diskon;
   int total;
 
-  // Jam setiap status tercapai, mis. {'Pesanan Diterima': 08.02}
   final Map<String, DateTime> jam = {};
 
-  // Ulasan dan komplain (dummy, hanya tersimpan di aplikasi).
   int? bintang;
-  String ulasan = '';
-  String? komplain;
+  String _ulasan = '';
+  String? _komplain;
 
-  // Id pesanan di server (null = pesanan lokal).
+  String get ulasan => _ulasan;
+  set ulasan(String nilai) {
+    _ulasan = nilai;
+    appState._kirimUlasan(this);
+  }
+
+  String? get komplain => _komplain;
+  set komplain(String? nilai) {
+    _komplain = nilai;
+    appState._kirimKomplain(this);
+  }
+
   int? idServer;
 
-  // Sisa waktu untuk mengajukan komplain (2 jam setelah pesanan selesai).
   Duration? get sisaKomplain {
     final t = jam['Selesai'];
     if (status != 'Selesai' || t == null) return null;
@@ -188,15 +187,12 @@ class Pesanan {
   }
 }
 
-// "Otak" aplikasi: menyimpan data yang dipakai banyak layar.
-// Saat datanya berubah, layar yang memantau akan otomatis ikut berubah.
 class AppState extends ChangeNotifier {
   Pasar pasar = daftarPasar.first;
   String nama = '';
-  String kontak = ''; // nomor HP atau email
-  int tab = 0; // menu bawah yang sedang aktif
+  String kontak = '';
+  int tab = 0;
 
-  // Jadwal pengantaran yang dipilih dari banner di Beranda (kosong = belum memilih).
   PilihanSlot? slotPilihan;
   bool sedangMemuatKatalog = false;
 
@@ -235,11 +231,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Keranjang belanja dan riwayat pencarian.
   final List<ItemKeranjang> keranjang = [];
   final List<String> riwayatCari = [];
-
-  // Awalnya kosong. Baru terisi setelah pengguna checkout.
   final List<Pesanan> pesanan = [];
 
   int get jumlahProdukKeranjang => keranjang.length;
@@ -270,7 +263,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Jumlah 0 atau kurang berarti produk dihapus dari keranjang.
   void ubahJumlah(Produk p, int jumlah) {
     if (jumlah <= 0) {
       keranjang.removeWhere((i) => i.produk.kode == p.kode);
@@ -285,7 +277,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Catatan disimpan diam-diam (tanpa menggambar ulang layar).
   void ubahCatatan(Produk p, String catatan) {
     final ada = itemDi(p);
     if (ada != null) ada.catatan = catatan;
@@ -320,7 +311,6 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  // Produk dari pesanan-pesanan sebelumnya, untuk bagian "Beli lagi".
   List<Produk> get produkBeliLagi {
     final hasil = <Produk>[];
     for (final p in pesanan) {
@@ -344,7 +334,7 @@ class AppState extends ChangeNotifier {
     masukKeServer();
   }
 
-  // ===== Alamat, saldo, dan pembayaran utama (dummy) =====
+  // ===== Alamat, saldo, dan pembayaran utama =====
   final List<Alamat> daftarAlamat = [_alamatBawaan()];
   int idUtama = 1;
   int _idBerikut = 2;
@@ -397,7 +387,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Alamat terakhir tidak boleh dihapus. Mengembalikan false kalau gagal.
   bool hapusAlamat(Alamat a) {
     if (daftarAlamat.length <= 1) return false;
     daftarAlamat.removeWhere((x) => x.id == a.id);
@@ -422,7 +411,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Alamat contoh mengikuti nama dan nomor di profil selama belum diubah.
   void _selaraskanAlamatBawaan() {
     for (final a in daftarAlamat) {
       if (!a.bawaan) continue;
@@ -434,14 +422,57 @@ class AppState extends ChangeNotifier {
   int saldo = 0;
   final List<MutasiSaldo> mutasi = [];
 
+  Future<void> muatSaldoDariServer() async {
+    if (!ApiService.sudahMasuk) return;
+    try {
+      final data = await ApiService.infoSaldo();
+      saldo = (data['saldo'] as num?)?.toInt() ?? 0;
+      mutasi
+        ..clear()
+        ..addAll(
+          (data['mutasi'] as List).cast<JsonMap>().map(
+                (m) => MutasiSaldo(
+                  keterangan: '${m['keterangan']}',
+                  jumlah: (m['jumlah'] as num).toInt(),
+                  waktu: DateTime.parse('${m['waktu']}').toLocal(),
+                  status: m['status'] as String?,
+                ),
+              ),
+        );
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Gagal memuat saldo: $e');
+    }
+  }
+
   void tambahSaldo(int jumlah, String keterangan) {
     saldo += jumlah;
     mutasi.insert(0, MutasiSaldo(keterangan: keterangan, jumlah: jumlah, waktu: DateTime.now()));
     notifyListeners();
   }
 
-  // Tarik saldo ke e-wallet atau rekening (dummy: tidak ada uang yang benar-benar dikirim).
-  void tarikSaldo({required int jumlah, required String tujuan, required String nomor}) {
+  Future<void> tarikSaldoServer({
+    required int jumlah,
+    required String tujuan,
+    required String nomor,
+  }) async {
+    if (ApiService.sudahMasuk) {
+      final res = await ApiService.tarikSaldo(jumlah: jumlah, tujuan: tujuan, nomor: nomor);
+      saldo = (res['saldo'] as num).toInt();
+      final m = res['mutasi'] as JsonMap;
+      mutasi.insert(
+        0,
+        MutasiSaldo(
+          keterangan: '${m['keterangan']}',
+          jumlah: (m['jumlah'] as num).toInt(),
+          waktu: DateTime.parse('${m['waktu']}').toLocal(),
+          status: m['status'] as String?,
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+
     if (jumlah <= 0 || jumlah > saldo) return;
     saldo -= jumlah;
     mutasi.insert(
@@ -456,14 +487,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  String? metodeUtama; // null = belum memilih
+  String? metodeUtama;
 
   void setMetodeUtama(String? metode) {
     metodeUtama = metode;
+    if (ApiService.sudahMasuk) {
+      _antre(() => ApiService.ubahProfil({'metode_utama': metode}));
+    }
     notifyListeners();
   }
 
-  // ===== Akun (dummy) =====
+  // ===== Akun =====
   String? _email;
   String? _telepon;
   bool notifikasi = true;
@@ -471,7 +505,6 @@ class AppState extends ChangeNotifier {
 
   String get email => _email ?? (kontak.contains('@') ? kontak : '');
 
-  // Nomor telepon tanpa awalan 0 / 62, mis. 85855180349
   String get telepon {
     final mentah = _telepon ?? (kontak.contains('@') ? '' : kontak);
     var d = mentah.replaceAll(RegExp(r'[^0-9]'), '');
@@ -487,15 +520,23 @@ class AppState extends ChangeNotifier {
     _email = email.trim();
     _telepon = telepon.trim();
     _selaraskanAlamatBawaan();
+    if (ApiService.sudahMasuk) {
+      _antre(() => ApiService.ubahProfil({
+            'nama': this.nama,
+            'email': _email,
+          }));
+    }
     notifyListeners();
   }
 
   void setBahasa(String nilai) {
     bahasa = nilai;
+    if (ApiService.sudahMasuk) {
+      _antre(() => ApiService.ubahProfil({'bahasa': nilai == 'English' ? 'en' : 'id'}));
+    }
     notifyListeners();
   }
 
-  // Dipakai setelah nomor baru terverifikasi. [lokal] tanpa awalan 0 / 62.
   void ubahNomor(String lokal) {
     _telepon = lokal;
     if (!kontak.contains('@')) kontak = '0$lokal';
@@ -505,10 +546,12 @@ class AppState extends ChangeNotifier {
 
   void setNotifikasi(bool nilai) {
     notifikasi = nilai;
+    if (ApiService.sudahMasuk) {
+      _antre(() => ApiService.ubahProfil({'notifikasi': nilai}));
+    }
     notifyListeners();
   }
 
-  // Keluar: semua data sesi dikosongkan.
   void keluar() {
     ApiService.keluar();
     nama = '';
@@ -520,6 +563,8 @@ class AppState extends ChangeNotifier {
     keranjang.clear();
     pesanan.clear();
     riwayatCari.clear();
+    _chatStore.clear();
+    _dibaca.clear();
     daftarAlamat
       ..clear()
       ..add(_alamatBawaan());
@@ -546,9 +591,7 @@ class AppState extends ChangeNotifier {
     return 'LPK-${_dua(t.year % 100)}${_dua(t.month)}${_dua(t.day)}-$urut';
   }
 
-
   // ===== Terhubung ke server =====
-  // Semua perubahan keranjang dikirim ke server satu per satu (antre), supaya urutannya tidak tertukar.
   Future<void> _antrean = Future<void>.value();
 
   void _antre(Future<void> Function() kerja) {
@@ -565,8 +608,6 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  // Dipanggil setelah OTP benar. Server memakai nomor HP; untuk masuk lewat email atau Google
-  // dipakai akun demo bersama (nomor 81200000000).
   Future<void> masukKeServer() async {
     try {
       final nomor = telepon.length >= 8 ? telepon : '81200000000';
@@ -580,8 +621,47 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<bool> pulihkanSesi() async {
+    await ApiService.muatTokenTersimpan();
+    if (!ApiService.sudahMasuk) return false;
+    try {
+      final p = await ApiService.profil();
+      nama = '${p['nama'] ?? ''}';
+      final telp = '${p['telepon'] ?? ''}';
+      _telepon = telp;
+      _email = '${p['email'] ?? ''}'.isEmpty ? null : '${p['email']}';
+      kontak = telp.isNotEmpty ? '0$telp' : (_email ?? '');
+      notifikasi = p['notifikasi'] != false;
+      bahasa = p['bahasa'] == 'en' ? 'English' : 'Indonesia';
+      metodeUtama = p['metode_utama'] as String?;
+      saldo = (p['saldo'] as num?)?.toInt() ?? 0;
+      await muatDataPengguna();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      await ApiService.keluar();
+      return false;
+    }
+  }
 
-  // Menyimpan alamat baru ke server. Id server dicatat setelah server menjawab.
+  void _kirimUlasan(Pesanan p) {
+    final id = p.idServer;
+    final nilaiBintang = p.bintang;
+    if (!ApiService.sudahMasuk || id == null || nilaiBintang == null) return;
+    _antre(() async {
+      await ApiService.beriUlasan(id, nilaiBintang, p._ulasan);
+    });
+  }
+
+  void _kirimKomplain(Pesanan p) {
+    final id = p.idServer;
+    final teks = p._komplain;
+    if (!ApiService.sudahMasuk || id == null || teks == null) return;
+    _antre(() async {
+      await ApiService.ajukanKomplain(id, teks);
+    });
+  }
+
   void _kirimAlamatBaru(Alamat a, bool utama) {
     if (!ApiService.sudahMasuk) return;
     _antre(() async {
@@ -597,8 +677,6 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  // Alamat dari server menggantikan alamat di aplikasi. Kalau server masih kosong,
-  // alamat di aplikasi (termasuk alamat contoh) disimpan ke server.
   Future<void> _muatAlamat() async {
     final daftar = await ApiService.daftarAlamat();
     if (daftar.isEmpty) {
@@ -636,9 +714,27 @@ class AppState extends ChangeNotifier {
     _idBerikut = terbesar + 1;
   }
 
-  // Mengambil alamat, keranjang, dan riwayat pesanan milik pengguna dari server.
+  Future<void> _muatChat() async {
+    final daftar = await ApiService.daftarChat();
+    _chatStore.clear();
+    for (final r in daftar) {
+      final kunci = '${r['pesanan_kode']}|${r['peran']}';
+      _chatStore.putIfAbsent(kunci, () => <PesanChat>[]).add(
+            PesanChat(
+              teks: '${r['teks']}',
+              dariSaya: r['dari_saya'] == true,
+              waktu: DateTime.parse('${r['waktu']}').toLocal(),
+            ),
+          );
+    }
+    for (final e in _chatStore.entries) {
+      _dibaca[e.key] = e.value.length;
+    }
+  }
+
   Future<void> muatDataPengguna() async {
     await _katalogSiap;
+    await muatSaldoDariServer();
     try {
       await _muatAlamat();
     } catch (e) {
@@ -675,13 +771,16 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('Gagal memuat pesanan: $e');
     }
+    try {
+      await _muatChat();
+    } catch (e) {
+      debugPrint('Gagal memuat riwayat chat: $e');
+    }
     notifyListeners();
   }
 
-  // Menyamakan keranjang di server dengan keranjang di aplikasi (termasuk catatan).
   Future<void> _selaraskanKeranjang() async {
     await _antrean;
-    // Produk dari data contoh (tanpa id server): muat ulang katalog dari server, lalu ganti isinya.
     if (keranjang.any((i) => i.produk.id == null)) {
       await muatKatalogDariServer();
       final lama = List<ItemKeranjang>.of(keranjang);
@@ -707,7 +806,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Dicek sebelum pembayaran. Mengembalikan alasan kalau belum bisa dipesan, atau null kalau aman.
   Future<String?> periksaKeServer({String? voucher}) async {
     if (!ApiService.sudahMasuk) return 'Sesi masuk berakhir. Silakan masuk lagi.';
     try {
@@ -778,16 +876,14 @@ class AppState extends ChangeNotifier {
     );
     p.idServer = (j['id'] as num).toInt();
     p.bintang = j['bintang'] == null ? null : (j['bintang'] as num).toInt();
-    p.ulasan = '${j['ulasan'] ?? ''}';
-    p.komplain = j['komplain'] as String?;
+    p._ulasan = '${j['ulasan'] ?? ''}';
+    p._komplain = j['komplain'] as String?;
     for (final r in (j['riwayat'] as List).cast<JsonMap>()) {
       p.jam['${r['status']}'] = DateTime.parse('${r['waktu']}').toLocal();
     }
     return p;
   }
 
-  // Membuat pesanan di server dari isi keranjang. Melempar ApiGalat (pesannya siap ditampilkan) kalau ditolak.
-  // hari: 0 = hari ini, 1 = besok. batch: 1, 2, atau 3.
   Future<Pesanan> buatPesananServer({
     required String alamat,
     required String penerima,
@@ -813,7 +909,7 @@ class AppState extends ChangeNotifier {
     final id = (hasil['id'] as num).toInt();
     if (!metodeCOD(metode)) {
       try {
-        await ApiService.bayarPesanan(id); // pembayaran dummy
+        await ApiService.bayarPesanan(id);
       } catch (e) {
         debugPrint('Gagal menandai lunas: $e');
       }
@@ -826,7 +922,6 @@ class AppState extends ChangeNotifier {
     return p;
   }
 
-  // (Lama, hanya lokal) Membuat pesanan dari isi keranjang, lalu mengosongkan keranjang.
   Pesanan buatPesanan({
     required String alamat,
     required String penerima,
@@ -873,19 +968,36 @@ class AppState extends ChangeNotifier {
     return p;
   }
 
-  // Contoh (dummy): memajukan status pesanan ke tahap berikutnya.
+  Future<void> batalkanPesanan(Pesanan p) async {
+    if (p.status != 'Pesanan Diterima') return;
+    final id = p.idServer;
+    if (ApiService.sudahMasuk && id != null) {
+      await ApiService.batalkanPesanan(id);
+      await muatSaldoDariServer();
+    } else if (!metodeCOD(p.metode)) {
+      tambahSaldo(p.total, 'Pesanan ${p.kode} dibatalkan');
+    }
+    p.status = 'Dibatalkan';
+    p.jam['Dibatalkan'] = DateTime.now();
+    notifyListeners();
+  }
+
   void majukanStatus(Pesanan p) {
     final i = p.indeksStatus;
     if (i >= 0 && i < urutanStatus.length - 1) {
       p.status = urutanStatus[i + 1];
       p.jam[p.status] = DateTime.now();
+      final id = p.idServer;
+      if (ApiService.sudahMasuk && id != null) {
+        _antre(() async {
+          await ApiService.majukanStatus(id);
+        });
+      }
       notifyListeners();
     }
   }
 
-  // ===== Chat & barang habis (dummy) =====
-  // Isi chat disimpan di sini: kunci = kode pesanan + peran.
-  // Chat dimulai kosong. Pesan baru muncul setelah pelanggan mengirim pesan.
+  // ===== Chat & barang habis =====
   List<PesanChat> chatUntuk(Pesanan p, String peran) {
     return _chatStore.putIfAbsent('${p.kode}|$peran', () => <PesanChat>[]);
   }
@@ -902,7 +1014,6 @@ class AppState extends ChangeNotifier {
     return n;
   }
 
-  // Tandai sudah dibaca tanpa menggambar ulang (aman dipanggil saat build).
   void tandaiDibacaDiam(Pesanan p, String peran) {
     _dibaca['${p.kode}|$peran'] = chatUntuk(p, peran).length;
   }
@@ -912,27 +1023,39 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _simpanPesanChatKeServer(String kode, String peran, String teks, bool dariSaya) {
+    if (!ApiService.sudahMasuk) return;
+    _antre(() async {
+      await ApiService.kirimPesanChat(
+        pesananKode: kode,
+        peran: peran,
+        teks: teks,
+        dariSaya: dariSaya,
+      );
+    });
+  }
+
   void kirimChat(Pesanan p, String peran, String teks) {
     final isi = teks.trim();
     if (isi.isEmpty) return;
     chatUntuk(p, peran).add(PesanChat(teks: isi, dariSaya: true, waktu: DateTime.now()));
+    _simpanPesanChatKeServer(p.kode, peran, isi, true);
     notifyListeners();
     Future.delayed(const Duration(milliseconds: 1500), () {
+      final balasan = _jawabOtomatis(peran, isi);
       chatUntuk(p, peran).add(PesanChat(
-        teks: _jawabOtomatis(peran, isi),
+        teks: balasan,
         dariSaya: false,
         waktu: DateTime.now(),
       ));
+      _simpanPesanChatKeServer(p.kode, peran, balasan, false);
       notifyListeners();
     });
   }
 
-  // ===== Simulasi barang habis (khusus demo) =====
-  // Tidak berjalan otomatis. Dipicu tombol "Simulasi" di layar Lacak Pesanan.
   bool adaTawaranMenunggu(Pesanan p) =>
       chatUntuk(p, 'picker').any((m) => m.tawaran != null && m.tawaran!.hasil == null);
 
-  // Produk serupa (kategori dan pasar sama) yang harganya tidak lebih mahal.
   Produk? _cariPengganti(Produk asal) {
     Produk? terbaik;
     for (final x in daftarProduk) {
@@ -953,7 +1076,6 @@ class AppState extends ChangeNotifier {
     return 'Rp $b';
   }
 
-  // Picker mengabarkan ada barang habis. Mengembalikan false kalau tidak bisa.
   bool simulasiBarangHabis(Pesanan p) {
     if (!p.aktif || p.item.isEmpty || adaTawaranMenunggu(p)) return false;
     var pilihan = p.item.first;
@@ -979,21 +1101,25 @@ class AppState extends ChangeNotifier {
       waktu: DateTime.now(),
       tawaran: TawaranStok(item: pilihan, pengganti: pengganti),
     ));
+    _simpanPesanChatKeServer(p.kode, 'picker', teks, false);
     notifyListeners();
     return true;
   }
 
-  // Jawaban pelanggan: 'ganti', 'hapus', atau 'batal'.
   void jawabTawaran(Pesanan p, PesanChat pesan, String pilihan) {
     final t = pesan.tawaran;
     if (t == null || t.hasil != null || !p.aktif) return;
     var jawab = pilihan;
     if (jawab == 'ganti' && t.pengganti == null) jawab = 'hapus';
-    if (jawab == 'hapus' && p.item.length <= 1) jawab = 'batal'; // tidak ada barang tersisa
+    if (jawab == 'hapus' && p.item.length <= 1) jawab = 'batal';
     t.hasil = jawab;
 
     final bayarDimuka = !metodeCOD(p.metode);
     final chat = chatUntuk(p, 'picker');
+    final idServer = p.idServer;
+    final produkAsalId = int.tryParse(t.item.produk.id ?? '');
+    final penggantiId = int.tryParse(t.pengganti?.id ?? '');
+
     String saya;
     String balasan;
 
@@ -1009,7 +1135,9 @@ class AppState extends ChangeNotifier {
       saya = 'Ganti dengan ${baru.nama}';
       balasan = 'Siap kak, kuganti dengan ${baru.nama}.';
       if (selisih > 0 && bayarDimuka) {
-        tambahSaldo(selisih, 'Selisih harga ${p.kode}');
+        if (!ApiService.sudahMasuk || idServer == null) {
+          tambahSaldo(selisih, 'Selisih harga ${p.kode}');
+        }
         balasan += ' Selisih ${_rp(selisih)} masuk ke Saldo Lapakita.';
       } else if (selisih > 0) {
         balasan += ' Total yang dibayar ke kurir ikut berkurang ${_rp(selisih)}.';
@@ -1022,7 +1150,9 @@ class AppState extends ChangeNotifier {
       saya = 'Hapus saja';
       balasan = 'Oke kak, ${t.item.produk.nama} dihapus dari pesanan.';
       if (bayarDimuka) {
-        tambahSaldo(potong, 'Barang habis: ${t.item.produk.nama} (${p.kode})');
+        if (!ApiService.sudahMasuk || idServer == null) {
+          tambahSaldo(potong, 'Barang habis: ${t.item.produk.nama} (${p.kode})');
+        }
         balasan += ' ${_rp(potong)} masuk ke Saldo Lapakita.';
       } else {
         balasan += ' Total yang dibayar ke kurir ikut berkurang ${_rp(potong)}.';
@@ -1034,17 +1164,33 @@ class AppState extends ChangeNotifier {
       saya = 'Batalkan pesanan';
       balasan = 'Baik kak, pesanan dibatalkan.';
       if (bayarDimuka) {
-        tambahSaldo(kembali, 'Pesanan ${p.kode} dibatalkan');
+        if (!ApiService.sudahMasuk || idServer == null) {
+          tambahSaldo(kembali, 'Pesanan ${p.kode} dibatalkan');
+        }
         balasan += ' ${_rp(kembali)} dikembalikan ke Saldo Lapakita.';
       } else {
         balasan += ' Karena bayar tunai, tidak ada dana yang perlu dikembalikan.';
       }
     }
 
+    if (ApiService.sudahMasuk && idServer != null) {
+      _antre(() async {
+        await ApiService.selesaikanBarangHabis(
+          idServer,
+          aksi: jawab,
+          produkId: produkAsalId,
+          penggantiId: penggantiId,
+        );
+        await muatSaldoDariServer();
+      });
+    }
+
     chat.add(PesanChat(teks: saya, dariSaya: true, waktu: DateTime.now()));
+    _simpanPesanChatKeServer(p.kode, 'picker', saya, true);
     notifyListeners();
     Future.delayed(const Duration(milliseconds: 1000), () {
       chat.add(PesanChat(teks: balasan, dariSaya: false, waktu: DateTime.now()));
+      _simpanPesanChatKeServer(p.kode, 'picker', balasan, false);
       notifyListeners();
     });
   }
@@ -1072,5 +1218,4 @@ class AppState extends ChangeNotifier {
 
 final Map<String, List<PesanChat>> _chatStore = {};
 
-// Satu objek yang dipakai bersama oleh semua layar.
 final AppState appState = AppState();

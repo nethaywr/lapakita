@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
-// Galat dari server. Teksnya langsung bisa ditampilkan ke pengguna.
 class ApiGalat implements Exception {
   final int status;
   final String kode;
@@ -17,14 +17,27 @@ class ApiGalat implements Exception {
 
 class ApiService {
   static const String baseUrl = 'http://localhost:3000/api';
+  static const String _kunciToken = 'lapakita_jwt_token';
 
-  // Token login. Tersimpan di memori saja: kalau halaman di-refresh, harus masuk lagi.
   static String? token;
-
-  // Untuk demo jam lain, mis. '07:15' (butuh SIMULASI=true di backend). null = jam asli.
   static String? jamSimulasi;
 
   static bool get sudahMasuk => token != null;
+
+  static Future<void> simpanToken(String? nilai) async {
+    token = nilai;
+    final prefs = await SharedPreferences.getInstance();
+    if (nilai == null) {
+      await prefs.remove(_kunciToken);
+    } else {
+      await prefs.setString(_kunciToken, nilai);
+    }
+  }
+
+  static Future<void> muatTokenTersimpan() async {
+    final prefs = await SharedPreferences.getInstance();
+    token = prefs.getString(_kunciToken);
+  }
 
   static Map<String, String> _header() => {
         'Content-Type': 'application/json',
@@ -63,7 +76,7 @@ class ApiService {
       throw ApiGalat(res.statusCode, 'RESPON_SALAH', 'Jawaban server tidak dikenali');
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return hasil['data'];
-    if (res.statusCode == 401) token = null;
+    if (res.statusCode == 401) await simpanToken(null);
     throw ApiGalat(
       res.statusCode,
       '${hasil['kode'] ?? 'GALAT'}',
@@ -98,20 +111,33 @@ class ApiService {
     await _kirim('POST', '/auth/otp', body: {'telepon': telepon});
   }
 
-  // Mengembalikan data pengguna. Token otomatis disimpan.
   static Future<JsonMap> masuk(String telepon, String kode) async {
     final data = await _kirim('POST', '/auth/masuk', body: {'telepon': telepon, 'kode': kode}) as JsonMap;
-    token = data['token'] as String;
+    await simpanToken(data['token'] as String);
     return data['pengguna'] as JsonMap;
   }
 
-  static void keluar() => token = null;
+  static Future<void> keluar() async => simpanToken(null);
 
   static Future<JsonMap> profil() async => await _kirim('GET', '/saya') as JsonMap;
 
-  // Kirim hanya yang berubah: nama, email, bahasa, notifikasi, metode_utama.
   static Future<JsonMap> ubahProfil(JsonMap perubahan) async =>
       await _kirim('PUT', '/saya', body: perubahan) as JsonMap;
+
+  // ---------- Saldo dan penarikan ----------
+
+  static Future<JsonMap> infoSaldo() async => await _kirim('GET', '/saya/saldo') as JsonMap;
+
+  static Future<JsonMap> tarikSaldo({
+    required int jumlah,
+    required String tujuan,
+    required String nomor,
+  }) async =>
+      await _kirim('POST', '/saya/saldo/tarik', body: {
+        'jumlah': jumlah,
+        'tujuan': tujuan,
+        'nomor': nomor,
+      }) as JsonMap;
 
   // ---------- Alamat ----------
 
@@ -131,11 +157,9 @@ class ApiService {
   }
 
   // ---------- Keranjang ----------
-  // Semua fungsi keranjang mengembalikan {item: [...], subtotal: n}.
 
   static Future<JsonMap> keranjang() async => await _kirim('GET', '/keranjang') as JsonMap;
 
-  // jumlah 0 = hapus dari keranjang.
   static Future<JsonMap> setKeranjang(int produkId, int jumlah, {String? catatan}) async =>
       await _kirim('PUT', '/keranjang/$produkId', body: {
         'jumlah': jumlah,
@@ -148,20 +172,17 @@ class ApiService {
 
   // ---------- Checkout dan pesanan ----------
 
-  // {sekarang, hari_ini: {tanggal, slot: [...]}, besok: {...}}
   static Future<JsonMap> jadwal(int pasarId) async =>
       await _kirim('GET', '/jadwal', query: {'pasar_id': '$pasarId'}) as JsonMap;
 
   static Future<List<JsonMap>> daftarVoucher() async => _daftar(await _kirim('GET', '/voucher'));
 
-  // Hitung harga dari keranjang. Cek field 'masalah' (null = bisa dipesan).
   static Future<JsonMap> ringkasan({String? voucher}) async =>
       await _kirim('POST', '/pesanan/ringkasan', body: {'voucher': ?voucher}) as JsonMap;
 
-  // hari: 0 = hari ini, 1 = besok. batch: 1, 2, atau 3.
   static Future<JsonMap> buatPesanan({
     int? alamatId,
-    JsonMap? alamat, // {penerima, hp, alamat}: dipakai kalau alamat belum tersimpan di server
+    JsonMap? alamat,
     required int hari,
     required int batch,
     required String metodeBayar,
@@ -182,6 +203,50 @@ class ApiService {
 
   static Future<JsonMap> detailPesanan(int id) async => await _kirim('GET', '/pesanan/$id') as JsonMap;
 
-  // Pembayaran dummy: menandai pesanan sudah dibayar.
+  static Future<JsonMap> batalkanPesanan(int id) async =>
+      await _kirim('POST', '/pesanan/$id/batal') as JsonMap;
+
+  static Future<void> beriUlasan(int id, int bintang, String ulasan) async {
+    await _kirim('POST', '/pesanan/$id/ulasan', body: {'bintang': bintang, 'ulasan': ulasan});
+  }
+
+  static Future<void> ajukanKomplain(int id, String teks) async {
+    await _kirim('POST', '/pesanan/$id/komplain', body: {'teks': teks});
+  }
+
+  // ---------- Chat ----------
+
+  static Future<List<JsonMap>> daftarChat() async => _daftar(await _kirim('GET', '/chat'));
+
+  static Future<JsonMap> kirimPesanChat({
+    required String pesananKode,
+    required String peran,
+    required String teks,
+    required bool dariSaya,
+  }) async =>
+      await _kirim('POST', '/chat', body: {
+        'pesanan_kode': pesananKode,
+        'peran': peran,
+        'teks': teks,
+        'dari_saya': dariSaya,
+      }) as JsonMap;
+
+  // Khusus demo (butuh SIMULASI=true)
+  static Future<void> majukanStatus(int id) async {
+    await _kirim('POST', '/simulasi/pesanan/$id/maju');
+  }
+
+  static Future<JsonMap> selesaikanBarangHabis(
+    int id, {
+    required String aksi,
+    int? produkId,
+    int? penggantiId,
+  }) async =>
+      await _kirim('POST', '/simulasi/pesanan/$id/barang-habis', body: {
+        'aksi': aksi,
+        'produk_id': ?produkId,
+        'pengganti_id': ?penggantiId,
+      }) as JsonMap;
+
   static Future<JsonMap> bayarPesanan(int id) async => await _kirim('POST', '/pesanan/$id/bayar') as JsonMap;
 }

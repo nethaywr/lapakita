@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/checkout_data.dart';
 import '../data/dummy_data.dart';
+import '../services/api.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -12,7 +13,6 @@ import 'komplain_screen.dart';
 import 'ulasan_screen.dart';
 import 'detail_pesanan_screen.dart';
 
-// Melacak status pesanan. Untuk dummy, status dimajukan lewat tombol "Simulasi".
 class LacakPesananScreen extends StatelessWidget {
   final Pesanan pesanan;
 
@@ -32,6 +32,46 @@ class LacakPesananScreen extends StatelessWidget {
         return 'Pesanan dibatalkan';
       default:
         return 'Pesanan selesai';
+    }
+  }
+
+  Future<void> _konfirmasiBatal(BuildContext context) async {
+    final cod = metodeCOD(pesanan.metode);
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Batalkan pesanan?'),
+        content: Text(
+          cod
+              ? 'Pesanan ${pesanan.kode} akan dibatalkan.'
+              : 'Pesanan ${pesanan.kode} akan dibatalkan dan dana sebesar ${rupiah(pesanan.total)} akan dikembalikan ke Saldo Lapakita.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Tidak')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, batalkan', style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    if (ya != true || !context.mounted) return;
+    try {
+      await appState.batalkanPesanan(pesanan);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            cod
+                ? 'Pesanan berhasil dibatalkan'
+                : 'Pesanan dibatalkan. Dana ${rupiah(pesanan.total)} masuk ke Saldo Lapakita.',
+          ),
+        ),
+      );
+    } on ApiGalat catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.pesan)));
+      }
     }
   }
 
@@ -199,9 +239,9 @@ class LacakPesananScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             '✓ Semua barang sesuai pesanan',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           for (final i in pesanan.item) _barisHarga('${i.produk.nama} x${i.jumlah}', rupiah(i.subtotal)),
@@ -294,28 +334,28 @@ class LacakPesananScreen extends StatelessWidget {
                   children: [
                     AppCard(
                       color: AppColors.greenTint,
-                      child: selesai ? _headerSelesai() : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${pesanan.kode} · ${pesanan.slotNama}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.grey),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(_judul(status), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 2),
-                          Text(
-                            batal
-                                ? (metodeCOD(pesanan.metode)
-                                    ? 'Pesanan dibatalkan karena ada barang habis. Bayar tunai, jadi tidak ada dana yang dikembalikan.'
-                                    : 'Pesanan dibatalkan karena ada barang habis. Dana sudah masuk ke Saldo Lapakita.')
-                                : selesai
-                                ? 'Terima kasih sudah berbelanja di Lapakita.'
-                                : 'Estimasi tiba ${pesanan.hariKirim.toLowerCase()}, ${pesanan.slotJam}',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ],
-                      ),
+                      child: selesai
+                          ? _headerSelesai()
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${pesanan.kode} · ${pesanan.slotNama}',
+                                  style: const TextStyle(fontSize: 12, color: AppColors.grey),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(_judul(status), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  batal
+                                      ? (metodeCOD(pesanan.metode)
+                                          ? 'Pesanan ini telah dibatalkan.'
+                                          : 'Pesanan dibatalkan. Dana pengembalian sudah masuk ke Saldo Lapakita.')
+                                      : 'Estimasi tiba ${pesanan.hariKirim.toLowerCase()}, ${pesanan.slotJam}',
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ],
+                            ),
                     ),
                     const SizedBox(height: 12),
                     if (!batal) ...[
@@ -341,18 +381,9 @@ class LacakPesananScreen extends StatelessWidget {
                               onPressed: () => beliLagi(context, pesanan),
                             ),
                           ),
-                          if (selesai) ...[
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TombolKecil(
-                                label: 'Beri ulasan',
-                                onPressed: () => tampilkanSegera(context, 'Ulasan'),
-                              ),
-                            ),
-                          ],
                         ],
                       )
-                    else if (!selesai)
+                    else if (!selesai) ...[
                       AppCard(
                         color: AppColors.redTint,
                         child: Column(
@@ -399,23 +430,36 @@ class LacakPesananScreen extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (idx == 0) ...[
+                        const SizedBox(height: 12),
+                        Center(
+                          child: TextButton(
+                            onPressed: () => _konfirmasiBatal(context),
+                            child: const Text(
+                              'Batalkan pesanan',
+                              style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w600, fontSize: 13),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ],
                 ),
               ),
               if (selesai)
                 _bawahSelesai(context)
               else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                child: PrimaryButton(
-                  label: 'Lihat detail pesanan',
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => DetailPesananScreen(pesanan: pesanan)),
-                    );
-                  },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  child: PrimaryButton(
+                    label: 'Lihat detail pesanan',
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => DetailPesananScreen(pesanan: pesanan)),
+                      );
+                    },
+                  ),
                 ),
-              ),
             ],
           ),
         );
