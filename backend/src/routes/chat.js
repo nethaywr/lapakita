@@ -11,10 +11,11 @@ router.get(
   '/',
   bungkus(async (req, res) => {
     const { rows } = await db.query(
-      `SELECT pesanan_kode, peran, teks, dari_saya, dibuat_pada AS waktu
-       FROM pesan_chat
-       WHERE pengguna_id = $1
-       ORDER BY dibuat_pada ASC, id ASC`,
+      `SELECT p.kode AS pesanan_kode, c.peran, c.teks, c.dari_saya, c.dibuat_pada AS waktu
+       FROM pesan_chat c
+       JOIN pesanan p ON p.id = c.pesanan_id
+       WHERE p.pengguna_id = $1
+       ORDER BY c.dibuat_pada ASC, c.id ASC`,
       [req.penggunaId],
     );
     res.json({ data: rows });
@@ -34,11 +35,19 @@ router.post(
       throw new GalatApi(400, 'DATA_KURANG', 'pesanan_kode, peran, dan teks wajib diisi');
     }
 
+    const { rows: pesananRows } = await db.query(
+      'SELECT id FROM pesanan WHERE kode = $1 AND pengguna_id = $2',
+      [pesananKode, req.penggunaId],
+    );
+    if (pesananRows.length === 0) {
+      throw new GalatApi(404, 'PESANAN_TIDAK_ADA', 'Pesanan tidak ditemukan');
+    }
+
     const { rows } = await db.query(
-      `INSERT INTO pesan_chat (pengguna_id, pesanan_kode, peran, teks, dari_saya)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING pesanan_kode, peran, teks, dari_saya, dibuat_pada AS waktu`,
-      [req.penggunaId, pesananKode, peran, teks, dariSaya],
+      `INSERT INTO pesan_chat (pesanan_id, peran, teks, dari_saya)
+       VALUES ($1, $2, $3, $4)
+       RETURNING $5::text AS pesanan_kode, peran, teks, dari_saya, dibuat_pada AS waktu`,
+      [pesananRows[0].id, peran, teks, dariSaya, pesananKode],
     );
     res.status(201).json({ data: rows[0] });
   }),

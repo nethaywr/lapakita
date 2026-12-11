@@ -40,6 +40,19 @@ router.put(
     };
     if (b.nama !== undefined) tambah('nama', String(b.nama).trim().slice(0, 100));
     if (b.email !== undefined) tambah('email', String(b.email).trim().slice(0, 150));
+    if (b.telepon !== undefined) {
+      let d = String(b.telepon || '').replace(/\D/g, '');
+      if (d.startsWith('62')) d = d.slice(2);
+      else if (d.startsWith('0')) d = d.slice(1);
+      if (d.length < 8 || d.length > 13) {
+        throw new GalatApi(400, 'TELEPON_SALAH', 'Nomor telepon tidak valid');
+      }
+      const cek = await db.query('SELECT id FROM pengguna WHERE telepon = $1 AND id <> $2', [d, req.penggunaId]);
+      if (cek.rows.length > 0) {
+        throw new GalatApi(409, 'TELEPON_DIPAKAI', 'Nomor telepon sudah digunakan akun lain');
+      }
+      tambah('telepon', d);
+    }
     if (b.bahasa !== undefined) {
       if (!['id', 'en'].includes(b.bahasa)) throw new GalatApi(400, 'BAHASA_SALAH', 'Bahasa harus id atau en');
       tambah('bahasa', b.bahasa);
@@ -51,6 +64,44 @@ router.put(
       await db.query(`UPDATE pengguna SET ${sets.join(', ')} WHERE id = $${nilai.length}`, nilai);
     }
     res.json({ data: await profil(req.penggunaId) });
+  }),
+);
+
+// DELETE /api/saya : hapus permanen akun pengguna beserta seluruh datanya.
+router.delete(
+  '/',
+  bungkus(async (req, res) => {
+    try {
+      await db.transaksi(async (k) => {
+        const cobaHapus = async (sql) => {
+          await k.query('SAVEPOINT sp_hapus');
+          try {
+            await k.query(sql, [req.penggunaId]);
+            await k.query('RELEASE SAVEPOINT sp_hapus');
+          } catch (_) {
+            await k.query('ROLLBACK TO SAVEPOINT sp_hapus');
+          }
+        };
+
+        await cobaHapus('DELETE FROM pesan_chat WHERE pengguna_id = $1');
+        await cobaHapus('DELETE FROM pesan_chat WHERE pesanan_kode IN (SELECT kode FROM pesanan WHERE pengguna_id = $1)');
+        await cobaHapus('DELETE FROM mutasi_saldo WHERE pengguna_id = $1');
+        await cobaHapus('DELETE FROM riwayat_status WHERE pesanan_id IN (SELECT id FROM pesanan WHERE pengguna_id = $1)');
+        await cobaHapus('DELETE FROM item_pesanan WHERE pesanan_id IN (SELECT id FROM pesanan WHERE pengguna_id = $1)');
+        await cobaHapus('DELETE FROM pesanan WHERE pengguna_id = $1');
+        await cobaHapus('DELETE FROM keranjang_item WHERE pengguna_id = $1');
+        await cobaHapus('DELETE FROM keranjang WHERE pengguna_id = $1');
+        await cobaHapus('DELETE FROM alamat WHERE pengguna_id = $1');
+
+        const { rowCount } = await k.query('DELETE FROM pengguna WHERE id = $1', [req.penggunaId]);
+        if (rowCount === 0) throw new GalatApi(404, 'AKUN_TIDAK_ADA', 'Akun tidak ditemukan');
+      });
+    } catch (err) {
+      if (err instanceof GalatApi) throw err;
+      console.error('Detail error hapus akun:', err);
+      throw new GalatApi(500, 'GAGAL_HAPUS', err.detail || err.message || 'Gagal menghapus akun');
+    }
+    res.json({ data: { dihapus: true } });
   }),
 );
 

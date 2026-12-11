@@ -9,7 +9,6 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
 // Petunjuk pembayaran (m-banking atau e-wallet).
-// Untuk dummy, menekan "Cek status pembayaran" dianggap pembayaran berhasil.
 class InstruksiBayarScreen extends StatefulWidget {
   final String metode;
   final int total;
@@ -169,11 +168,6 @@ class _InstruksiBayarScreenState extends State<InstruksiBayarScreen> {
                       ],
                     ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Contoh (dummy): menekan "Cek status pembayaran" dianggap pembayaran sudah berhasil.',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey, height: 1.5),
                 ),
               ],
             ),

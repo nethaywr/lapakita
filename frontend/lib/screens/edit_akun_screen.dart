@@ -112,7 +112,7 @@ class _EditAkunScreenState extends State<EditAkunScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: PrimaryButton(label: 'Update akun', onPressed: _simpan),
+            child: PrimaryButton(label: 'Perbarui akun', onPressed: _simpan),
           ),
         ],
       ),

@@ -107,6 +107,9 @@ class ApiService {
 
   // ---------- Masuk dan profil ----------
 
+  static Future<JsonMap> cekKontak(String kontak) async =>
+      await _kirim('GET', '/auth/cek', query: {'kontak': kontak}) as JsonMap;
+
   static Future<void> mintaOtp(String telepon) async {
     await _kirim('POST', '/auth/otp', body: {'telepon': telepon});
   }
@@ -123,6 +126,11 @@ class ApiService {
 
   static Future<JsonMap> ubahProfil(JsonMap perubahan) async =>
       await _kirim('PUT', '/saya', body: perubahan) as JsonMap;
+
+  static Future<void> hapusAkun() async {
+    await _kirim('DELETE', '/saya');
+    await simpanToken(null);
+  }
 
   // ---------- Saldo dan penarikan ----------
 

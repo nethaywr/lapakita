@@ -24,6 +24,8 @@ class LokasiScreen extends StatefulWidget {
 }
 
 class _LokasiScreenState extends State<LokasiScreen> {
+  static const String _placeholderAlamat = 'Ketuk peta atau pakai lokasi saya';
+
   late int _terpilih = daftarPasar.indexWhere((p) => p.nama == appState.pasar.nama);
 
   final TextEditingController _cari = TextEditingController();
@@ -32,7 +34,7 @@ class _LokasiScreenState extends State<LokasiScreen> {
   final MapController _petaController = MapController();
   // Titik awal: sekitar Pasar Wonokromo, Surabaya.
   LatLng _titik = const LatLng(-7.3058, 112.7372);
-  String _alamat = 'Ketuk peta atau pakai lokasi saya';
+  String _alamat = _placeholderAlamat;
   bool _memuatAlamat = false;
   int _idAlamat = 0; // supaya hasil lama tidak menimpa hasil yang baru
 
@@ -122,6 +124,23 @@ class _LokasiScreenState extends State<LokasiScreen> {
       for (var i = 0; i < daftarPasar.length; i++)
         if (kata.isEmpty || daftarPasar[i].nama.toLowerCase().contains(kata)) i,
     ];
+  }
+
+  void _simpanLokasiTerpilih() {
+    appState.setPasar(daftarPasar[_terpilih]);
+    final alamatBaru = _alamat.trim();
+    if (alamatBaru.isNotEmpty && alamatBaru != _placeholderAlamat) {
+      final utama = appState.alamatUtama;
+      appState.ubahAlamat(
+        utama,
+        label: utama.label,
+        penerima: appState.nama.isNotEmpty ? appState.nama : utama.penerima,
+        hp: appState.telepon.isNotEmpty ? '0${appState.telepon}' : utama.hp,
+        alamat: alamatBaru,
+        catatan: utama.catatan,
+        utama: true,
+      );
+    }
   }
 
   Widget _peta() {
@@ -354,7 +373,7 @@ class _LokasiScreenState extends State<LokasiScreen> {
             child: PrimaryButton(
               label: 'Pilih ${daftarPasar[_terpilih].nama}',
               onPressed: () {
-                appState.setPasar(daftarPasar[_terpilih]);
+                _simpanLokasiTerpilih();
                 if (widget.gantiSaja) {
                   Navigator.of(context).pop();
                   return;

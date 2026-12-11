@@ -17,6 +17,42 @@ function rapikanTelepon(mentah) {
   return d;
 }
 
+// GET /api/auth/cek?kontak=... : cek apakah nomor/email sudah terdaftar di database.
+router.get(
+  '/cek',
+  bungkus(async (req, res) => {
+    const kontak = String(req.query.kontak || '').trim();
+    if (!kontak) throw new GalatApi(400, 'KONTAK_KOSONG', 'Kontak wajib diisi');
+
+    if (kontak.includes('@')) {
+      const { rows } = await db.query(
+        'SELECT id, nama, telepon FROM pengguna WHERE LOWER(email) = LOWER($1) LIMIT 1',
+        [kontak],
+      );
+      return res.json({
+        data: {
+          terdaftar: rows.length > 0,
+          nama: rows[0]?.nama || '',
+          telepon: rows[0]?.telepon || '',
+        },
+      });
+    }
+
+    const telepon = rapikanTelepon(kontak);
+    const { rows } = await db.query(
+      'SELECT id, nama, telepon FROM pengguna WHERE telepon = $1 LIMIT 1',
+      [telepon],
+    );
+    res.json({
+      data: {
+        terdaftar: rows.length > 0,
+        nama: rows[0]?.nama || '',
+        telepon: rows[0]?.telepon || '',
+      },
+    });
+  }),
+);
+
 // POST /api/auth/otp {telepon} : kirim OTP (dummy, tidak ada SMS sungguhan).
 router.post(
   '/otp',

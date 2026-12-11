@@ -130,6 +130,7 @@ class Pesanan {
   int? bintang;
   String _ulasan = '';
   String? _komplain;
+  String? alasanBatal;
 
   String get ulasan => _ulasan;
   set ulasan(String nilai) {
@@ -519,11 +520,15 @@ class AppState extends ChangeNotifier {
     this.nama = nama.trim();
     _email = email.trim();
     _telepon = telepon.trim();
+    if (!kontak.contains('@') && this.telepon.isNotEmpty) {
+      kontak = '0${this.telepon}';
+    }
     _selaraskanAlamatBawaan();
     if (ApiService.sudahMasuk) {
       _antre(() => ApiService.ubahProfil({
             'nama': this.nama,
             'email': _email,
+            if (this.telepon.isNotEmpty) 'telepon': this.telepon,
           }));
     }
     notifyListeners();
@@ -541,6 +546,9 @@ class AppState extends ChangeNotifier {
     _telepon = lokal;
     if (!kontak.contains('@')) kontak = '0$lokal';
     _selaraskanAlamatBawaan();
+    if (ApiService.sudahMasuk && telepon.isNotEmpty) {
+      _antre(() => ApiService.ubahProfil({'telepon': telepon}));
+    }
     notifyListeners();
   }
 
@@ -550,6 +558,13 @@ class AppState extends ChangeNotifier {
       _antre(() => ApiService.ubahProfil({'notifikasi': nilai}));
     }
     notifyListeners();
+  }
+
+  Future<void> hapusAkun() async {
+    if (ApiService.sudahMasuk) {
+      await ApiService.hapusAkun();
+    }
+    keluar();
   }
 
   void keluar() {
@@ -590,7 +605,6 @@ class AppState extends ChangeNotifier {
     final urut = (pesanan.length + 1).toString().padLeft(3, '0');
     return 'LPK-${_dua(t.year % 100)}${_dua(t.month)}${_dua(t.day)}-$urut';
   }
-
   // ===== Terhubung ke server =====
   Future<void> _antrean = Future<void>.value();
 
@@ -612,10 +626,25 @@ class AppState extends ChangeNotifier {
     try {
       final nomor = telepon.length >= 8 ? telepon : '81200000000';
       final pengguna = await ApiService.masuk(nomor, '123456');
-      if ('${pengguna['nama'] ?? ''}'.isEmpty && nama.isNotEmpty) {
+      final namaServer = '${pengguna['nama'] ?? ''}';
+      if (namaServer.isEmpty && nama.isNotEmpty) {
         await ApiService.ubahProfil({'nama': nama});
+      } else if (namaServer.isNotEmpty) {
+        nama = namaServer;
       }
+      final emailServer = '${pengguna['email'] ?? ''}';
+      if (emailServer.isNotEmpty) {
+        _email = emailServer;
+      }
+      final telpServer = '${pengguna['telepon'] ?? ''}';
+      if (telpServer.isNotEmpty) {
+        _telepon = telpServer;
+      }
+      notifikasi = pengguna['notifikasi'] != false;
+      bahasa = pengguna['bahasa'] == 'en' ? 'English' : 'Indonesia';
+      metodeUtama = pengguna['metode_utama'] as String?;
       await muatDataPengguna();
+      notifyListeners();
     } catch (e) {
       debugPrint('Gagal masuk ke server: $e');
     }
@@ -968,7 +997,7 @@ class AppState extends ChangeNotifier {
     return p;
   }
 
-  Future<void> batalkanPesanan(Pesanan p) async {
+  Future<void> batalkanPesanan(Pesanan p, {String? alasan}) async {
     if (p.status != 'Pesanan Diterima') return;
     final id = p.idServer;
     if (ApiService.sudahMasuk && id != null) {
@@ -977,6 +1006,7 @@ class AppState extends ChangeNotifier {
     } else if (!metodeCOD(p.metode)) {
       tambahSaldo(p.total, 'Pesanan ${p.kode} dibatalkan');
     }
+    p.alasanBatal = alasan;
     p.status = 'Dibatalkan';
     p.jam['Dibatalkan'] = DateTime.now();
     notifyListeners();

@@ -18,6 +18,16 @@ class LacakPesananScreen extends StatelessWidget {
 
   const LacakPesananScreen({super.key, required this.pesanan});
 
+  static const List<String> _daftarAlasanBatal = [
+    'Salah pilih produk atau jumlah',
+    'Salah pilih jadwal pengantaran',
+    'Ingin mengubah alamat pengiriman',
+    'Ingin mengganti metode pembayaran',
+    'Ingin menambah atau menggunakan voucher',
+    'Berubah pikiran / tidak jadi belanja',
+    'Lainnya',
+  ];
+
   String _judul(String status) {
     switch (status) {
       case 'Pesanan Diterima':
@@ -37,33 +47,151 @@ class LacakPesananScreen extends StatelessWidget {
 
   Future<void> _konfirmasiBatal(BuildContext context) async {
     final cod = metodeCOD(pesanan.metode);
-    final ya = await showDialog<bool>(
+    String? alasanTerpilih;
+    final ctrlLainnya = TextEditingController();
+
+    final alasanFinal = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Batalkan pesanan?'),
-        content: Text(
-          cod
-              ? 'Pesanan ${pesanan.kode} akan dibatalkan.'
-              : 'Pesanan ${pesanan.kode} akan dibatalkan dan dana sebesar ${rupiah(pesanan.total)} akan dikembalikan ke Saldo Lapakita.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Tidak')),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Ya, batalkan', style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w700)),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final isLainnya = alasanTerpilih == 'Lainnya';
+            final valid = alasanTerpilih != null &&
+                (!isLainnya || ctrlLainnya.text.trim().isNotEmpty);
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD5D9CE),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Pilih alasan pembatalan',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      cod
+                          ? 'Pesanan ${pesanan.kode} akan langsung dibatalkan.'
+                          : 'Dana sebesar ${rupiah(pesanan.total)} akan otomatis dikembalikan ke Saldo Lapakita.',
+                      style: const TextStyle(fontSize: 12, color: AppColors.grey, height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    for (final alasan in _daftarAlasanBatal)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setModalState(() => alasanTerpilih = alasan),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                          child: Row(
+                            children: [
+                              Icon(
+                                alasanTerpilih == alasan
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_unchecked,
+                                color: alasanTerpilih == alasan ? AppColors.red : AppColors.grey,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  alasan,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: alasanTerpilih == alasan
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (isLainnya) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: ctrlLainnya,
+                        maxLines: 2,
+                        onChanged: (_) => setModalState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Tulis alasan pembatalanmu...',
+                          filled: true,
+                          fillColor: AppColors.background,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlineAppButton(
+                            label: 'Kembali',
+                            onPressed: () => Navigator.of(ctx).pop(null),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: PrimaryButton(
+                            label: 'Batalkan pesanan',
+                            onPressed: valid
+                                ? () {
+                                    final hasil = isLainnya
+                                        ? ctrlLainnya.text.trim()
+                                        : alasanTerpilih!;
+                                    Navigator.of(ctx).pop(hasil);
+                                  }
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
-    if (ya != true || !context.mounted) return;
+
+    ctrlLainnya.dispose();
+    if (alasanFinal == null || !context.mounted) return;
+
     try {
-      await appState.batalkanPesanan(pesanan);
+      await appState.batalkanPesanan(pesanan, alasan: alasanFinal);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             cod
-                ? 'Pesanan berhasil dibatalkan'
+                ? 'Pesanan dibatalkan ($alasanFinal)'
                 : 'Pesanan dibatalkan. Dana ${rupiah(pesanan.total)} masuk ke Saldo Lapakita.',
           ),
         ),
@@ -349,8 +477,8 @@ class LacakPesananScreen extends StatelessWidget {
                                 Text(
                                   batal
                                       ? (metodeCOD(pesanan.metode)
-                                          ? 'Pesanan ini telah dibatalkan.'
-                                          : 'Pesanan dibatalkan. Dana pengembalian sudah masuk ke Saldo Lapakita.')
+                                          ? 'Pesanan ini telah dibatalkan${pesanan.alasanBatal != null ? ' (${pesanan.alasanBatal})' : ''}.'
+                                          : 'Pesanan dibatalkan${pesanan.alasanBatal != null ? ' (${pesanan.alasanBatal})' : ''}. Dana pengembalian masuk ke Saldo Lapakita.')
                                       : 'Estimasi tiba ${pesanan.hariKirim.toLowerCase()}, ${pesanan.slotJam}',
                                   style: const TextStyle(fontSize: 13),
                                 ),
@@ -432,14 +560,9 @@ class LacakPesananScreen extends StatelessWidget {
                       ),
                       if (idx == 0) ...[
                         const SizedBox(height: 12),
-                        Center(
-                          child: TextButton(
-                            onPressed: () => _konfirmasiBatal(context),
-                            child: const Text(
-                              'Batalkan pesanan',
-                              style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w600, fontSize: 13),
-                            ),
-                          ),
+                        OutlineAppButton(
+                          label: 'Batalkan pesanan',
+                          onPressed: () => _konfirmasiBatal(context),
                         ),
                       ],
                     ],

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../services/api.dart';
+import '../state/akun_dummy.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'akun_screen.dart';
-import '../state/akun_dummy.dart';
 import 'bahasa_screen.dart';
 import 'edit_akun_screen.dart';
-import 'ubah_nomor_screen.dart';
 import 'masuk_screen.dart';
+import 'ubah_nomor_screen.dart';
 
 // Pengaturan akun: informasi, preferensi, keamanan, dan keluar.
 class AturAkunScreen extends StatelessWidget {
@@ -70,14 +71,32 @@ class AturAkunScreen extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UbahNomorScreen()));
   }
 
-  void _kembaliKeMasuk(BuildContext context, {bool hapus = false}) {
+  Future<void> _kembaliKeMasuk(BuildContext context, {bool hapus = false}) async {
     final pesan = ScaffoldMessenger.of(context);
     if (hapus) {
-      AkunDummy.hapus(appState.kontak);
-      if (appState.telepon.isNotEmpty) AkunDummy.hapus('0${appState.telepon}');
+      try {
+        if (ApiService.sudahMasuk) {
+          await ApiService.hapusAkun();
+        }
+        AkunDummy.hapus(appState.kontak);
+        if (appState.telepon.isNotEmpty) AkunDummy.hapus('0${appState.telepon}');
+        appState.keluar();
+      } catch (e) {
+        if (context.mounted) {
+          pesan.showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.red,
+              content: Text('Gagal hapus akun: $e'),
+            ),
+          );
+        }
+        return;
+      }
+    } else {
+      appState.keluar();
     }
-    appState.keluar();
-    if (hapus) pesan.showSnackBar(const SnackBar(content: Text('Akunmu sudah dihapus')));
+    if (!context.mounted) return;
+    if (hapus) pesan.showSnackBar(const SnackBar(content: Text('Akunmu sudah dihapus permanen')));
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MasukScreen()),
       (rute) => false,
@@ -99,7 +118,7 @@ class AturAkunScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ya == true && context.mounted) _kembaliKeMasuk(context, hapus: hapus);
+    if (ya == true && context.mounted) await _kembaliKeMasuk(context, hapus: hapus);
   }
 
   @override

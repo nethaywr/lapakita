@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/api.dart';
 import '../state/akun_dummy.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -9,9 +10,6 @@ import 'main_shell.dart';
 import 'registrasi_screen.dart';
 import 'verifikasi_screen.dart';
 
-// Layar "Masuk" dan "Daftar" (dua tab).
-// Masuk   : nomor/email yang sudah terdaftar -> OTP -> Beranda.
-// Daftar  : nama + nomor/email baru -> OTP -> Pilih Lokasi.
 class MasukScreen extends StatefulWidget {
   const MasukScreen({super.key});
 
@@ -20,13 +18,13 @@ class MasukScreen extends StatefulWidget {
 }
 
 class _MasukScreenState extends State<MasukScreen> {
-  int _tab = 0; // 0 = Masuk, 1 = Daftar
+  int _tab = 0;
   final TextEditingController _kontakMasuk = TextEditingController();
   final TextEditingController _nama = TextEditingController();
   final TextEditingController _kontakDaftar = TextEditingController();
   bool _setuju = true;
+  bool _memuat = false;
 
-  // true kalau isinya nomor HP atau email yang masuk akal.
   bool _kontakValid(String isi) {
     final teks = isi.trim();
     if (teks.contains('@')) {
@@ -36,10 +34,10 @@ class _MasukScreenState extends State<MasukScreen> {
     return RegExp(r'^\d{9,14}$').hasMatch(angka);
   }
 
-  bool get _bisaMasuk => _kontakValid(_kontakMasuk.text);
+  bool get _bisaMasuk => !_memuat && _kontakValid(_kontakMasuk.text);
 
   bool get _bisaDaftar =>
-      _nama.text.trim().isNotEmpty && _kontakValid(_kontakDaftar.text) && _setuju;
+      !_memuat && _nama.text.trim().isNotEmpty && _kontakValid(_kontakDaftar.text) && _setuju;
 
   @override
   void dispose() {
@@ -49,7 +47,23 @@ class _MasukScreenState extends State<MasukScreen> {
     super.dispose();
   }
 
-  // Email: kode dikirim lewat email. Nomor HP: pengguna pilih SMS atau WhatsApp.
+  Future<JsonMap> _cekTerdaftar(String kontak) async {
+    try {
+      final res = await ApiService.cekKontak(kontak);
+      return {
+        'terdaftar': res['terdaftar'] == true,
+        'nama': '${res['nama'] ?? ''}',
+        'telepon': '${res['telepon'] ?? ''}',
+      };
+    } catch (_) {
+      return {
+        'terdaftar': AkunDummy.sudahTerdaftar(kontak),
+        'nama': AkunDummy.namaDari(kontak) ?? '',
+        'telepon': '',
+      };
+    }
+  }
+
   Future<String?> _pilihMetode(String kontak) async {
     if (kontak.contains('@')) return 'Email';
     return showModalBottomSheet<String>(
@@ -59,9 +73,10 @@ class _MasukScreenState extends State<MasukScreen> {
     );
   }
 
-  // Akun sudah ada: langsung ke layar utama.
-  void _masukKeBeranda(BuildContext ctx, String kontak) {
-    appState.setProfil(nama: AkunDummy.namaDari(kontak) ?? '', kontak: kontak);
+  void _masukKeBeranda(BuildContext ctx, String kontak, {String namaServer = '', String teleponServer = ''}) {
+    final kontakPakai = kontak.contains('@') && teleponServer.isNotEmpty ? '0$teleponServer' : kontak;
+    final namaPakai = namaServer.isNotEmpty ? namaServer : (AkunDummy.namaDari(kontak) ?? '');
+    appState.setProfil(nama: namaPakai, kontak: kontakPakai);
     appState.pindahTab(0);
     Navigator.of(ctx).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainShell()),
@@ -71,7 +86,12 @@ class _MasukScreenState extends State<MasukScreen> {
 
   Future<void> _lanjutMasuk() async {
     final kontak = _kontakMasuk.text.trim();
-    if (!AkunDummy.sudahTerdaftar(kontak)) {
+    setState(() => _memuat = true);
+    final info = await _cekTerdaftar(kontak);
+    if (!mounted) return;
+    setState(() => _memuat = false);
+
+    if (info['terdaftar'] != true) {
       await _dialogBelumTerdaftar(kontak);
       return;
     }
@@ -82,7 +102,12 @@ class _MasukScreenState extends State<MasukScreen> {
         builder: (_) => VerifikasiScreen(
           nomor: kontak,
           metode: metode,
-          onTerverifikasi: (ctx) => _masukKeBeranda(ctx, kontak),
+          onTerverifikasi: (ctx) => _masukKeBeranda(
+            ctx,
+            kontak,
+            namaServer: '${info['nama'] ?? ''}',
+            teleponServer: '${info['telepon'] ?? ''}',
+          ),
         ),
       ),
     );
@@ -91,7 +116,12 @@ class _MasukScreenState extends State<MasukScreen> {
   Future<void> _lanjutDaftar() async {
     final nama = _nama.text.trim();
     final kontak = _kontakDaftar.text.trim();
-    if (AkunDummy.sudahTerdaftar(kontak)) {
+    setState(() => _memuat = true);
+    final info = await _cekTerdaftar(kontak);
+    if (!mounted) return;
+    setState(() => _memuat = false);
+
+    if (info['terdaftar'] == true) {
       await _dialogSudahTerdaftar(kontak);
       return;
     }
@@ -170,8 +200,6 @@ class _MasukScreenState extends State<MasukScreen> {
     });
   }
 
-  // Lewat Google (contoh): pilih akun. Kalau sudah terdaftar langsung masuk,
-  // kalau belum diarahkan melengkapi profil.
   Future<void> _lanjutGoogle() async {
     final email = await showDialog<String>(
       context: context,
@@ -195,8 +223,15 @@ class _MasukScreenState extends State<MasukScreen> {
       ),
     );
     if (email == null || !mounted) return;
-    if (AkunDummy.sudahTerdaftar(email)) {
-      _masukKeBeranda(context, email);
+    final info = await _cekTerdaftar(email);
+    if (!mounted) return;
+    if (info['terdaftar'] == true) {
+      _masukKeBeranda(
+        context,
+        email,
+        namaServer: '${info['nama'] ?? ''}',
+        teleponServer: '${info['telepon'] ?? ''}',
+      );
       return;
     }
     Navigator.of(context).push(
@@ -205,7 +240,6 @@ class _MasukScreenState extends State<MasukScreen> {
       ),
     );
   }
-
   OutlineInputBorder _garis(Color warna) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -425,7 +459,6 @@ class _MasukScreenState extends State<MasukScreen> {
   }
 }
 
-// Kotak pilihan "Pilih metode verifikasi" (muncul dari bawah).
 class _MetodeVerifikasiSheet extends StatefulWidget {
   const _MetodeVerifikasiSheet();
 
