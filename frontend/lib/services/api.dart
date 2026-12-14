@@ -120,6 +120,22 @@ class ApiService {
     return data['pengguna'] as JsonMap;
   }
 
+  static Future<JsonMap> masukDenganGoogle({
+    String? idToken,
+    String? accessToken,
+    required String email,
+    required String nama,
+  }) async {
+    final data = await _kirim('POST', '/auth/google', body: {
+      'idToken': idToken,
+      'accessToken': accessToken,
+      'email': email,
+      'nama': nama,
+    }) as JsonMap;
+    await simpanToken(data['token'] as String);
+    return data;
+  }
+
   static Future<void> keluar() async => simpanToken(null);
 
   static Future<JsonMap> profil() async => await _kirim('GET', '/saya') as JsonMap;

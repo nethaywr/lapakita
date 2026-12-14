@@ -1,10 +1,12 @@
 const express = require('express');
+const { OAuth2Client } = require('google-auth-library');
 const db = require('../db');
 const token = require('../token');
 const { GalatApi, bungkus } = require('../middleware/error');
 const { profil } = require('./saya');
 
 const router = express.Router();
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 // "0812-3456-78", "+62 812...", "62812..." semuanya jadi "81234567..."
 function rapikanTelepon(mentah) {
@@ -78,6 +80,68 @@ router.post(
     );
     const pengguna = await profil(rows[0].id);
     res.json({ data: { token: token.buat(rows[0].id), baru: rows[0].baru, pengguna } });
+  }),
+);
+
+// POST /api/auth/google {idToken, accessToken, email, nama} : masuk atau daftar via Google.
+router.post(
+  '/google',
+  bungkus(async (req, res) => {
+    const { idToken, accessToken, email, nama } = req.body;
+    let emailValid = String(email || '').trim().toLowerCase();
+    let namaValid = String(nama || '').trim();
+
+    if (idToken && process.env.GOOGLE_CLIENT_ID) {
+      const ticket = await googleClient.verifyIdToken({
+        idToken,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+      emailValid = String(payload.email || '').toLowerCase();
+      namaValid = payload.name || namaValid;
+    } else if (accessToken) {
+      const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!resp.ok) {
+        throw new GalatApi(401, 'GOOGLE_TIDAK_VALID', 'Token Google tidak valid');
+      }
+      const info = await resp.json();
+      emailValid = String(info.email || '').toLowerCase();
+      namaValid = info.name || namaValid;
+    }
+
+    if (!emailValid) {
+      throw new GalatApi(400, 'EMAIL_KOSONG', 'Email Google tidak terbaca');
+    }
+
+    const { rows } = await db.query(
+      'SELECT id, nama FROM pengguna WHERE LOWER(email) = $1 LIMIT 1',
+      [emailValid],
+    );
+
+    let penggunaId;
+    let baru = false;
+
+    if (rows.length > 0) {
+      penggunaId = rows[0].id;
+      if (!rows[0].nama && namaValid) {
+        await db.query('UPDATE pengguna SET nama = $1 WHERE id = $2', [namaValid.slice(0, 100), penggunaId]);
+      }
+    } else {
+      const nomorSementara = '8' + Date.now().toString().slice(-10);
+      const insert = await db.query(
+        `INSERT INTO pengguna (telepon, nama, email)
+         VALUES ($1, $2, $3)
+         RETURNING id`,
+        [nomorSementara, (namaValid || emailValid.split('@')[0]).slice(0, 100), emailValid.slice(0, 150)],
+      );
+      penggunaId = insert.rows[0].id;
+      baru = true;
+    }
+
+    const pengguna = await profil(penggunaId);
+    res.json({ data: { token: token.buat(penggunaId), baru, pengguna } });
   }),
 );
 

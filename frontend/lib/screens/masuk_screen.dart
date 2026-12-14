@@ -1,4 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
+import 'package:google_sign_in_web/google_sign_in_web.dart' as google_web;
 
 import '../services/api.dart';
 import '../state/akun_dummy.dart';
@@ -7,7 +13,6 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'lokasi_screen.dart';
 import 'main_shell.dart';
-import 'registrasi_screen.dart';
 import 'verifikasi_screen.dart';
 
 class MasukScreen extends StatefulWidget {
@@ -18,12 +23,57 @@ class MasukScreen extends StatefulWidget {
 }
 
 class _MasukScreenState extends State<MasukScreen> {
+  static const String _googleClientId =
+      '802788409208-eic1smbpvhsjp3hq9f6apvlb04pu6iq0.apps.googleusercontent.com';
+  static bool _googleSudahInit = false;
+
   int _tab = 0;
   final TextEditingController _kontakMasuk = TextEditingController();
   final TextEditingController _nama = TextEditingController();
   final TextEditingController _kontakDaftar = TextEditingController();
   bool _setuju = true;
   bool _memuat = false;
+  bool _googleSiap = false;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkanGoogle();
+  }
+
+  Future<void> _siapkanGoogle() async {
+    try {
+      final signIn = GoogleSignIn.instance;
+      if (!_googleSudahInit) {
+        await signIn.initialize(
+          clientId: kIsWeb ? _googleClientId : null,
+          serverClientId: _googleClientId,
+        );
+        _googleSudahInit = true;
+      }
+      _googleSub = signIn.authenticationEvents.listen(
+        (event) {
+          if (event is GoogleSignInAuthenticationEventSignIn) {
+            _prosesAkunGoogle(event.user);
+          }
+        },
+        onError: (Object err) {
+          if (!mounted) return;
+          setState(() => _memuat = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal login Google: $err')),
+          );
+        },
+      );
+      if (mounted) setState(() => _googleSiap = true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Inisialisasi Google gagal: $e')),
+      );
+    }
+  }
 
   bool _kontakValid(String isi) {
     final teks = isi.trim();
@@ -41,6 +91,7 @@ class _MasukScreenState extends State<MasukScreen> {
 
   @override
   void dispose() {
+    _googleSub?.cancel();
     _kontakMasuk.dispose();
     _nama.dispose();
     _kontakDaftar.dispose();
@@ -200,46 +251,94 @@ class _MasukScreenState extends State<MasukScreen> {
     });
   }
 
-  Future<void> _lanjutGoogle() async {
-    final email = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Pilih akun Google'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(ctx).pop('netha@gmail.com'),
-            child: const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(child: Text('N')),
-              title: Text('Netha'),
-              subtitle: Text('netha@gmail.com'),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-        ],
-      ),
-    );
-    if (email == null || !mounted) return;
-    final info = await _cekTerdaftar(email);
-    if (!mounted) return;
-    if (info['terdaftar'] == true) {
-      _masukKeBeranda(
-        context,
-        email,
-        namaServer: '${info['nama'] ?? ''}',
-        teleponServer: '${info['telepon'] ?? ''}',
+  Future<void> _lanjutGoogleMobile() async {
+    try {
+      if (GoogleSignIn.instance.supportsAuthenticate()) {
+        await GoogleSignIn.instance.authenticate(scopeHint: ['email', 'profile']);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal login Google: $e')),
       );
-      return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RegistrasiScreen(kontak: email, lewatEmail: true),
-      ),
+  }
+
+  Future<void> _prosesAkunGoogle(GoogleSignInAccount akun) async {
+    if (_memuat || !mounted) return;
+    setState(() => _memuat = true);
+    try {
+      final auth = akun.authentication;
+      final email = akun.email;
+      final nama = akun.displayName ?? '';
+
+      final hasil = await ApiService.masukDenganGoogle(
+        idToken: auth.idToken,
+        email: email,
+        nama: nama,
+      );
+      final baru = hasil['baru'] == true;
+      final pengguna = (hasil['pengguna'] as JsonMap?) ?? {};
+      final namaServer = '${pengguna['nama'] ?? nama}';
+      final teleponServer = '${pengguna['telepon'] ?? ''}';
+
+      if (!mounted) return;
+      setState(() => _memuat = false);
+
+      if (baru) {
+        appState.setProfil(
+          nama: namaServer,
+          kontak: teleponServer.isNotEmpty ? '0$teleponServer' : email,
+        );
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const LokasiScreen()),
+        );
+      } else {
+        _masukKeBeranda(
+          context,
+          email,
+          namaServer: namaServer,
+          teleponServer: teleponServer,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _memuat = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal login Google: $e')),
+      );
+    }
+  }
+
+  Widget _tombolGoogle(bool masuk) {
+    if (kIsWeb) {
+      if (!_googleSiap) {
+        return const SizedBox(
+          height: 48,
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      final plugin = GoogleSignInPlatform.instance as google_web.GoogleSignInPlugin;
+      return Center(
+        child: plugin.renderButton(
+          configuration: google_web.GSIButtonConfiguration(
+            theme: google_web.GSIButtonTheme.outline,
+            size: google_web.GSIButtonSize.large,
+            text: masuk
+                ? google_web.GSIButtonText.signinWith
+                : google_web.GSIButtonText.signupWith,
+            shape: google_web.GSIButtonShape.pill,
+          ),
+        ),
+      );
+    }
+    return OutlineAppButton(
+      label: masuk ? 'Masuk dengan Google' : 'Daftar dengan Google',
+      icon: Icons.account_circle_outlined,
+      onPressed: _lanjutGoogleMobile,
     );
   }
+
   OutlineInputBorder _garis(Color warna) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -424,11 +523,7 @@ class _MasukScreenState extends State<MasukScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              OutlineAppButton(
-                label: masuk ? 'Masuk dengan Google' : 'Daftar dengan Google',
-                icon: Icons.account_circle_outlined,
-                onPressed: _lanjutGoogle,
-              ),
+              _tombolGoogle(masuk),
               if (masuk) ...[
                 const SizedBox(height: 40),
                 const Text.rich(
